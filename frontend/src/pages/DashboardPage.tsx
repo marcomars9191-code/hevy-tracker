@@ -29,6 +29,7 @@ import {
   WorkoutSession
 } from '../types/workout';
 import { ImportSummary, workoutApi } from '../api/client';
+import { MuscleRadarCard } from '../components/MuscleRadarCard';
 
 interface DashboardPageProps {
   stats: StatsResponse | null;
@@ -145,7 +146,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     <div className="mx-auto max-w-2xl space-y-5 p-4 pb-24">
       <div>
         <h1 className="text-xl font-bold text-white">训练数据看板</h1>
-        <p className="text-xs text-slate-400">渐进超负荷追踪 · 容量、1RM 曲线与体重趋势</p>
+        <p className="text-xs text-slate-400">渐进超负荷追踪 · 肌群周容量、1RM 曲线与体重趋势</p>
       </div>
 
       {/* 核心指标卡片 */}
@@ -178,6 +179,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 每周各肌群训练组数分布雷达图与容量建议 */}
+      <MuscleRadarCard refreshSignal={sessions.length} />
 
       {/* 单次训练总容量柱状图 */}
       <div className="rounded-2xl border border-slate-800 bg-[#131822] p-4">

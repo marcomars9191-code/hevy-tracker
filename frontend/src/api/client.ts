@@ -3,6 +3,7 @@ import {
   BodyMetric,
   Exercise,
   StatsResponse,
+  WeeklyMuscleVolumeResponse,
   WorkoutRoutine,
   WorkoutSession,
   WorkoutSetItem
@@ -103,6 +104,13 @@ export const workoutApi = {
 
   getStats: async (): Promise<StatsResponse> => {
     const { data } = await api.get<StatsResponse>('/workouts/stats');
+    return data;
+  },
+
+  getWeeklyMuscleVolume: async (days: 7 | 28 = 7): Promise<WeeklyMuscleVolumeResponse> => {
+    const { data } = await api.get<WeeklyMuscleVolumeResponse>('/workouts/muscle-volume', {
+      params: { days }
+    });
     return data;
   },
 

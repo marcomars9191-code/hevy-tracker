@@ -1,5 +1,6 @@
 export type MuscleGroup = 'ALL' | 'CHEST' | 'BACK' | 'SHOULDERS' | 'LEGS' | 'ARMS' | 'CORE';
 export type SetType = 'WARMUP' | 'NORMAL' | 'DROP' | 'FAILURE';
+export type VolumeStatus = 'LOW' | 'MAINTENANCE' | 'OPTIMAL' | 'HIGH';
 
 export interface Exercise {
   id: number;
@@ -63,6 +64,25 @@ export interface StatsResponse {
     workoutName: string;
     volume: number;
   }>;
+}
+
+export interface MuscleVolumeItem {
+  muscleGroup: Exclude<MuscleGroup, 'ALL'>;
+  label: string;
+  workingSets: number;
+  weeklyAvgSets: number;
+  totalVolumeKg: number;
+  status: VolumeStatus;
+  recommendedRange: string;
+  advice: string;
+}
+
+export interface WeeklyMuscleVolumeResponse {
+  days: number;
+  totalWorkingSets: number;
+  weeklyAvgTotalSets: number;
+  overallAdvice: string;
+  muscles: MuscleVolumeItem[];
 }
 
 export interface BodyMetric {

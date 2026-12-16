@@ -104,6 +104,12 @@ public class WorkoutController {
         return workoutService.getStats();
     }
 
+    @GetMapping("/workouts/muscle-volume")
+    public WeeklyMuscleVolumeResponse getWeeklyMuscleVolume(
+            @RequestParam(defaultValue = "7") int days) {
+        return workoutService.getWeeklyMuscleVolume(days);
+    }
+
     @GetMapping("/body-metrics")
     public List<BodyMetric> listBodyMetrics() {
         return bodyMetricRepository.findAllByOrderByRecordDateAsc();

@@ -22,6 +22,19 @@ public class WorkoutService {
     private final WorkoutSessionRepository sessionRepository;
     private final WorkoutSetRepository setRepository;
 
+    private static final List<String> CANONICAL_MUSCLE_GROUPS = List.of(
+            "CHEST", "BACK", "SHOULDERS", "LEGS", "ARMS", "CORE"
+    );
+
+    private static final Map<String, String> MUSCLE_LABELS = Map.of(
+            "CHEST", "胸部",
+            "BACK", "背部",
+            "SHOULDERS", "肩部",
+            "LEGS", "腿部",
+            "ARMS", "手臂",
+            "CORE", "核心"
+    );
+
     /**
      * Epley Formula: 1RM = Weight * (1 + Reps / 30)
      */
@@ -151,6 +164,110 @@ public class WorkoutService {
         resp.setTotalPrs(totalPrs);
         resp.setVolumeTrend(points);
         return resp;
+    }
+
+    public WeeklyMuscleVolumeResponse getWeeklyMuscleVolume(int rawDays) {
+        int days = (rawDays == 28) ? 28 : 7;
+        double weeks = days / 7.0;
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(days);
+
+        Map<String, Integer> setCounts = new LinkedHashMap<>();
+        Map<String, BigDecimal> volumeByGroup = new LinkedHashMap<>();
+        for (String group : CANONICAL_MUSCLE_GROUPS) {
+            setCounts.put(group, 0);
+            volumeByGroup.put(group, BigDecimal.ZERO);
+        }
+
+        List<WorkoutSession> recentSessions = sessionRepository.findAllByOrderByStartTimeDesc().stream()
+                .filter(s -> s.getStartTime() != null && !s.getStartTime().isBefore(cutoff))
+                .toList();
+
+        int totalWorkingSets = 0;
+        for (WorkoutSession session : recentSessions) {
+            for (WorkoutSet ws : session.getSets()) {
+                if (!Boolean.TRUE.equals(ws.getCompleted())) continue;
+                if ("WARMUP".equalsIgnoreCase(ws.getSetType())) continue;
+                if (ws.getExercise() == null || ws.getExercise().getMuscleGroup() == null) continue;
+
+                String group = ws.getExercise().getMuscleGroup().toUpperCase();
+                if (!setCounts.containsKey(group)) continue;
+
+                setCounts.put(group, setCounts.get(group) + 1);
+                BigDecimal setVol = ws.getWeightKg().multiply(BigDecimal.valueOf(ws.getReps()));
+                volumeByGroup.put(group, volumeByGroup.get(group).add(setVol));
+                totalWorkingSets++;
+            }
+        }
+
+        List<MuscleVolumeItem> items = new ArrayList<>();
+        List<String> lowGroups = new ArrayList<>();
+        List<String> highGroups = new ArrayList<>();
+
+        for (String group : CANONICAL_MUSCLE_GROUPS) {
+            int sets = setCounts.get(group);
+            double weeklyAvg = BigDecimal.valueOf(sets / weeks)
+                    .setScale(1, RoundingMode.HALF_UP)
+                    .doubleValue();
+            String label = MUSCLE_LABELS.getOrDefault(group, group);
+
+            String status;
+            String advice;
+            if (weeklyAvg < 6.0) {
+                status = "LOW";
+                advice = "低于最低有效容量（MEV），建议本周补充 1~2 个动作达到 8~12 组";
+                lowGroups.add(label);
+            } else if (weeklyAvg < 10.0) {
+                status = "MAINTENANCE";
+                advice = "处于维持/起步区间，增肌期可逐步增加至 10~16 组";
+            } else if (weeklyAvg <= 20.0) {
+                status = "OPTIMAL";
+                advice = "处于黄金增肌容量区间（MAV），保持渐进超负荷即可";
+            } else {
+                status = "HIGH";
+                advice = "接近最大可恢复容量（MRV），注意关节与睡眠恢复，必要时安排减载";
+                highGroups.add(label);
+            }
+
+            items.add(MuscleVolumeItem.builder()
+                    .muscleGroup(group)
+                    .label(label)
+                    .workingSets(sets)
+                    .weeklyAvgSets(weeklyAvg)
+                    .totalVolumeKg(volumeByGroup.get(group).setScale(1, RoundingMode.HALF_UP))
+                    .status(status)
+                    .recommendedRange("10-20 组/周")
+                    .advice(advice)
+                    .build());
+        }
+
+        double weeklyAvgTotal = BigDecimal.valueOf(totalWorkingSets / weeks)
+                .setScale(1, RoundingMode.HALF_UP)
+                .doubleValue();
+
+        String overallAdvice;
+        if (totalWorkingSets == 0) {
+            overallAdvice = "近 " + days + " 天暂无有效正式组记录，先从推拉模板开始本周第一次训练吧！";
+        } else if (!highGroups.isEmpty()) {
+            overallAdvice = String.join("、", highGroups) + " 周容量偏高，请注意疲劳管理与睡眠恢复，避免过度训练。";
+        } else {
+            double chestAvg = items.stream().filter(i -> "CHEST".equals(i.getMuscleGroup())).findFirst().map(MuscleVolumeItem::getWeeklyAvgSets).orElse(0.0);
+            double backAvg = items.stream().filter(i -> "BACK".equals(i.getMuscleGroup())).findFirst().map(MuscleVolumeItem::getWeeklyAvgSets).orElse(0.0);
+            if (chestAvg > 0 && backAvg == 0) {
+                overallAdvice = "近期推类（胸部）容量明显高于拉类（背部），建议尽快安排一次背部拉日训练以维持肩背体态平衡。";
+            } else if (!lowGroups.isEmpty()) {
+                overallAdvice = "当前 " + String.join("、", lowGroups) + " 刺激组数偏低，下次训练可优先补足这些薄弱肌群。";
+            } else {
+                overallAdvice = "各主要肌群容量分布均衡且处于高效增肌区间，继续稳步推进重量或次数！";
+            }
+        }
+
+        return WeeklyMuscleVolumeResponse.builder()
+                .days(days)
+                .totalWorkingSets(totalWorkingSets)
+                .weeklyAvgTotalSets(weeklyAvgTotal)
+                .overallAdvice(overallAdvice)
+                .muscles(items)
+                .build();
     }
 
     public List<Map<String, Object>> getExerciseProgress(Long exerciseId) {

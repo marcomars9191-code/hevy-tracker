@@ -64,8 +64,32 @@ class WorkoutServiceTest {
     }
 
     @Test
+    void testWeeklyMuscleVolumeExcludesWarmupAndClassifiesStatus() {
+        // 种子数据中：近 7 天包含 2 次训练（拉日 7 组背部正式组 + 推日 1 组热身卧推 + 4 组胸部正式组 + 1 组肩部正式组）
+        WeeklyMuscleVolumeResponse resp = workoutService.getWeeklyMuscleVolume(7);
+        assertEquals(7, resp.getDays());
+        assertEquals(6, resp.getMuscles().size(), "Must always return all 6 canonical muscle groups");
+        assertEquals(12, resp.getTotalWorkingSets(), "Warmup set should be excluded from working sets");
+
+        MuscleVolumeItem chest = resp.getMuscles().stream()
+                .filter(m -> "CHEST".equals(m.getMuscleGroup())).findFirst().orElseThrow();
+        assertEquals(4, chest.getWorkingSets());
+        assertEquals("LOW", chest.getStatus());
+
+        MuscleVolumeItem back = resp.getMuscles().stream()
+                .filter(m -> "BACK".equals(m.getMuscleGroup())).findFirst().orElseThrow();
+        assertEquals(7, back.getWorkingSets());
+        assertEquals("MAINTENANCE", back.getStatus());
+
+        MuscleVolumeItem legs = resp.getMuscles().stream()
+                .filter(m -> "LEGS".equals(m.getMuscleGroup())).findFirst().orElseThrow();
+        assertEquals(0, legs.getWorkingSets());
+        assertEquals("LOW", legs.getStatus());
+        assertNotNull(resp.getOverallAdvice());
+    }
+
+    @Test
     void testJsonExportCsvExportAndMergeRestore() {
-        // 1. 验证 JSON 与 CSV 导出
         BackupPayload snapshot = dataTransferService.exportJsonBackup();
         assertNotNull(snapshot);
         assertFalse(snapshot.getExercises().isEmpty());
@@ -76,7 +100,6 @@ class WorkoutServiceTest {
         assertTrue(csv.startsWith("\uFEFF训练日期,训练名称"), "CSV should include UTF-8 BOM and header");
         assertTrue(csv.contains("杠铃平板卧推"));
 
-        // 2. 构造一条外部备份记录并测试 MERGE 恢复
         BackupPayload externalBackup = BackupPayload.builder()
                 .version("1.0")
                 .exportedAt(LocalDateTime.now())
@@ -121,7 +144,6 @@ class WorkoutServiceTest {
         assertEquals(1, summary.getRoutinesImported());
         assertEquals(1, summary.getWorkoutsImported());
 
-        // 3. 再次合并同一份备份应实现幂等去重
         ImportSummary duplicateRun = dataTransferService.importJsonBackup(externalBackup, "MERGE");
         assertEquals(0, duplicateRun.getExercisesImported());
         assertEquals(0, duplicateRun.getRoutinesImported());

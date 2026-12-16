@@ -2,7 +2,10 @@ package com.hevytracker.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -81,5 +84,32 @@ public class WorkoutDtos {
         private String date;
         private String workoutName;
         private BigDecimal volume;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MuscleVolumeItem {
+        private String muscleGroup;
+        private String label;
+        private int workingSets;
+        private double weeklyAvgSets;
+        private BigDecimal totalVolumeKg;
+        private String status; // LOW, MAINTENANCE, OPTIMAL, HIGH
+        private String recommendedRange;
+        private String advice;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class WeeklyMuscleVolumeResponse {
+        private int days;
+        private int totalWorkingSets;
+        private double weeklyAvgTotalSets;
+        private String overallAdvice;
+        private List<MuscleVolumeItem> muscles;
     }
 }

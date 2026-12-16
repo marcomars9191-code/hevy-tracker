@@ -1,0 +1,229 @@
+import React, { useState } from 'react';
+import { Play, Plus, Trash2, Dumbbell, Clock } from 'lucide-react';
+import { Exercise, WorkoutRoutine } from '../types/workout';
+import { workoutApi } from '../api/client';
+import { ExercisePickerModal } from '../components/ExercisePickerModal';
+
+interface RoutinesPageProps {
+  routines: WorkoutRoutine[];
+  exercises: Exercise[];
+  onStartRoutine: (routine: WorkoutRoutine) => void;
+  onStartEmpty: () => void;
+  onRefresh: () => void;
+}
+
+export const RoutinesPage: React.FC<RoutinesPageProps> = ({
+  routines,
+  exercises,
+  onStartRoutine,
+  onStartEmpty,
+  onRefresh
+}) => {
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  const [desc, setDesc] = useState('');
+  const [selectedItems, setSelectedItems] = useState<
+    Array<{ exercise: Exercise; targetSets: number; targetReps: string; restSeconds: number }>
+  >([]);
+  const [showPicker, setShowPicker] = useState(false);
+
+  const handleSaveRoutine = async () => {
+    if (!name.trim() || selectedItems.length === 0) {
+      alert('请填写模板名称并至少添加 1 个动作');
+      return;
+    }
+    await workoutApi.createRoutine({
+      name: name.trim(),
+      description: desc.trim(),
+      exercises: selectedItems.map((it) => ({
+        exerciseId: it.exercise.id,
+        targetSets: it.targetSets,
+        targetReps: it.targetReps,
+        restSeconds: it.restSeconds
+      }))
+    });
+    setName('');
+    setDesc('');
+    setSelectedItems([]);
+    setCreating(false);
+    onRefresh();
+  };
+
+  const handleDelete = async (id: number) => {
+    await workoutApi.deleteRoutine(id);
+    onRefresh();
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-5 p-4 pb-24">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-white">开始训练</h1>
+          <p className="text-xs text-slate-400">选择分化模板一键开练，或开启空白训练</p>
+        </div>
+        <button
+          onClick={onStartEmpty}
+          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow hover:bg-blue-500"
+        >
+          <Plus className="h-4 w-4" /> 空白训练
+        </button>
+      </div>
+
+      {/* 模板列表区 */}
+      <div className="flex items-center justify-between pt-1">
+        <h2 className="text-sm font-semibold text-slate-300">我的训练计划模板 ({routines.length})</h2>
+        <button
+          onClick={() => setCreating((v) => !v)}
+          className="flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300"
+        >
+          <Plus className="h-3.5 w-3.5" /> {creating ? '取消新建' : '新建模板'}
+        </button>
+      </div>
+
+      {creating && (
+        <div className="space-y-3 rounded-2xl border border-blue-500/40 bg-[#131822] p-4">
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="模板名称（如：腿日 · 下肢力量与后链）"
+            className="w-full rounded-xl border border-slate-700 bg-[#0B0E14] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+          />
+          <input
+            type="text"
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+            placeholder="训练重点备注（可选）"
+            className="w-full rounded-xl border border-slate-700 bg-[#0B0E14] px-3 py-2 text-xs text-slate-300 focus:border-blue-500 focus:outline-none"
+          />
+
+          <div className="space-y-2">
+            {selectedItems.map((item, idx) => (
+              <div
+                key={`${item.exercise.id}-${idx}`}
+                className="flex items-center justify-between rounded-xl bg-[#0B0E14] px-3 py-2 text-xs"
+              >
+                <span className="font-medium text-white">{item.exercise.name}</span>
+                <div className="flex items-center gap-2">
+                  <label className="text-slate-400">
+                    组数
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={item.targetSets}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10) || 3;
+                        setSelectedItems((prev) =>
+                          prev.map((it, i) => (i === idx ? { ...it, targetSets: val } : it))
+                        );
+                      }}
+                      className="ml-1 w-10 rounded bg-slate-800 py-0.5 text-center text-white"
+                    />
+                  </label>
+                  <label className="text-slate-400">
+                    休息(s)
+                    <input
+                      type="number"
+                      step={15}
+                      value={item.restSeconds}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10) || 90;
+                        setSelectedItems((prev) =>
+                          prev.map((it, i) => (i === idx ? { ...it, restSeconds: val } : it))
+                        );
+                      }}
+                      className="ml-1 w-12 rounded bg-slate-800 py-0.5 text-center text-white"
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              onClick={() => setShowPicker(true)}
+              className="flex-1 rounded-xl border border-slate-700 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+            >
+              + 添加动作到模板
+            </button>
+            <button
+              onClick={handleSaveRoutine}
+              className="flex-1 rounded-xl bg-blue-600 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+            >
+              保存模板
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {routines.map((rt) => (
+          <div
+            key={rt.id}
+            className="rounded-2xl border border-slate-800 bg-[#131822] p-4 transition hover:border-slate-700"
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-bold text-white">{rt.name}</h3>
+                {rt.description && (
+                  <p className="mt-0.5 text-xs text-slate-400">{rt.description}</p>
+                )}
+              </div>
+              <button
+                onClick={() => handleDelete(rt.id)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-1">
+              {rt.exercises.map((re) => (
+                <div
+                  key={re.id}
+                  className="flex items-center justify-between text-xs text-slate-300"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Dumbbell className="h-3.5 w-3.5 text-slate-500" />
+                    {re.exercise.name}
+                  </span>
+                  <span className="flex items-center gap-2 font-mono text-slate-400">
+                    <span>
+                      {re.targetSets} 组 × {re.targetReps}
+                    </span>
+                    <span className="flex items-center gap-0.5 text-[11px] text-slate-500">
+                      <Clock className="h-3 w-3" /> {re.restSeconds}s
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <button
+              onClick={() => onStartRoutine(rt)}
+              className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow hover:bg-blue-500"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" /> 开始此计划训练
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {showPicker && (
+        <ExercisePickerModal
+          exercises={exercises}
+          onSelect={(ex) => {
+            setSelectedItems((prev) => [
+              ...prev,
+              { exercise: ex, targetSets: 3, targetReps: '8-12', restSeconds: 90 }
+            ]);
+            setShowPicker(false);
+          }}
+          onClose={() => setShowPicker(false)}
+        />
+      )}
+    </div>
+  );
+};

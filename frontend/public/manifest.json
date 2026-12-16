@@ -1,0 +1,9 @@
+{
+  "name": "Hevy Tracker",
+  "short_name": "HevyTracker",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0E14",
+  "theme_color": "#0B0E14",
+  "description": "个人力量训练计划、组数记录与渐进超负荷分析工具"
+}

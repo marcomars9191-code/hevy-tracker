@@ -13,6 +13,14 @@ const api = axios.create({
   timeout: 8000
 });
 
+export interface ImportSummary {
+  mode: string;
+  exercisesImported: number;
+  routinesImported: number;
+  workoutsImported: number;
+  bodyMetricsImported: number;
+}
+
 export const workoutApi = {
   // 动作库
   getExercises: async (muscleGroup?: string, keyword?: string): Promise<Exercise[]> => {
@@ -106,6 +114,27 @@ export const workoutApi = {
 
   saveBodyMetric: async (payload: BodyMetric): Promise<BodyMetric> => {
     const { data } = await api.post<BodyMetric>('/body-metrics', payload);
+    return data;
+  },
+
+  // 数据备份导出与恢复
+  exportJsonBackup: async (): Promise<Blob> => {
+    const { data } = await api.get('/data/export/json', { responseType: 'blob' });
+    return data;
+  },
+
+  exportCsvWorkouts: async (): Promise<Blob> => {
+    const { data } = await api.get('/data/export/csv', { responseType: 'blob' });
+    return data;
+  },
+
+  importJsonBackup: async (
+    payload: unknown,
+    mode: 'MERGE' | 'OVERWRITE' = 'MERGE'
+  ): Promise<ImportSummary> => {
+    const { data } = await api.post<ImportSummary>('/data/import/json', payload, {
+      params: { mode }
+    });
     return data;
   }
 };

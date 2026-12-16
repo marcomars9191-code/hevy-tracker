@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart,
   Bar,
@@ -10,14 +10,25 @@ import {
   ResponsiveContainer,
   CartesianGrid
 } from 'recharts';
-import { Trophy, Flame, Calendar, Scale, Plus } from 'lucide-react';
+import {
+  Trophy,
+  Flame,
+  Calendar,
+  Scale,
+  Plus,
+  Download,
+  Upload,
+  FileJson,
+  FileSpreadsheet,
+  CheckCircle2
+} from 'lucide-react';
 import {
   BodyMetric,
   Exercise,
   StatsResponse,
   WorkoutSession
 } from '../types/workout';
-import { workoutApi } from '../api/client';
+import { ImportSummary, workoutApi } from '../api/client';
 
 interface DashboardPageProps {
   stats: StatsResponse | null;
@@ -40,6 +51,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   >([]);
   const [weightInput, setWeightInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
+
+  // 备份导入/导出状态
+  const [importMode, setImportMode] = useState<'MERGE' | 'OVERWRITE'>('MERGE');
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<ImportSummary | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (exercises.length > 0 && !exercises.some((e) => e.id === selectedExId)) {
@@ -65,6 +82,63 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     setWeightInput('');
     setNoteInput('');
     onRefreshMetrics();
+  };
+
+  const triggerDownload = (blob: Blob, filename: string) => {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const handleExportJson = async () => {
+    try {
+      const blob = await workoutApi.exportJsonBackup();
+      const dateStr = new Date().toISOString().slice(0, 10);
+      triggerDownload(blob, `hevy-tracker-backup-${dateStr}.json`);
+    } catch {
+      alert('导出 JSON 备份失败，请确认后端服务正常运行');
+    }
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      const blob = await workoutApi.exportCsvWorkouts();
+      const dateStr = new Date().toISOString().slice(0, 10);
+      triggerDownload(blob, `hevy-tracker-workouts-${dateStr}.csv`);
+    } catch {
+      alert('导出 CSV 训练明细失败，请确认后端服务正常运行');
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (
+      importMode === 'OVERWRITE' &&
+      !window.confirm('覆盖模式将清空当前所有训练记录、模板与体重数据并替换为备份文件内容，确认继续？')
+    ) {
+      e.target.value = '';
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const summary = await workoutApi.importJsonBackup(parsed, importMode);
+      setImportResult(summary);
+      onRefreshMetrics();
+    } catch {
+      alert('导入失败：请检查所选文件是否为有效的 Hevy Tracker JSON 备份文件');
+    } finally {
+      setImporting(false);
+      e.target.value = '';
+    }
   };
 
   return (
@@ -225,6 +299,77 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </LineChart>
           </ResponsiveContainer>
         </div>
+      </div>
+
+      {/* 数据备份与迁移（JSON / CSV 一键导出与导入恢复） */}
+      <div className="rounded-2xl border border-slate-800 bg-[#131822] p-4 space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold text-white">数据备份与恢复 (JSON / CSV)</h2>
+          <p className="mt-0.5 text-xs text-slate-400">
+            导出全量 JSON 快照用于跨设备迁移恢复，或导出 CSV 明细表用于 Excel / Python 离线分析
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            onClick={handleExportJson}
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-blue-500/40 bg-blue-600/15 py-2.5 text-xs font-semibold text-blue-300 hover:bg-blue-600/25"
+          >
+            <FileJson className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5" /> 导出 JSON 全量备份
+          </button>
+          <button
+            onClick={handleExportCsv}
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-600/15 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-600/25"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5" /> 导出训练明细 CSV
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-slate-400">恢复策略：</span>
+            <select
+              value={importMode}
+              onChange={(e) => setImportMode(e.target.value as 'MERGE' | 'OVERWRITE')}
+              className="rounded-lg border border-slate-700 bg-[#0B0E14] px-2.5 py-1 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
+            >
+              <option value="MERGE">增量合并（去重追加）</option>
+              <option value="OVERWRITE">清空覆盖（完全还原）</option>
+            </select>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button
+            disabled={importing}
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center gap-1.5 rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+          >
+            <Upload className="h-3.5 w-3.5 text-amber-400" />
+            {importing ? '正在恢复...' : '选择 JSON 备份恢复'}
+          </button>
+        </div>
+
+        {importResult && (
+          <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            <div>
+              <div className="font-semibold">
+                恢复完成（{importResult.mode === 'OVERWRITE' ? '清空覆盖模式' : '增量合并模式'}）
+              </div>
+              <div className="mt-0.5 text-emerald-300/90">
+                新增动作 {importResult.exercisesImported} 个 · 恢复模板 {importResult.routinesImported} 套 · 恢复训练 {importResult.workoutsImported} 次 · 更新体重 {importResult.bodyMetricsImported} 条
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 历史训练日志列表 */}

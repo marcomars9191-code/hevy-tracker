@@ -34,11 +34,10 @@ interface ActiveExerciseBlock {
 interface ActiveWorkoutPageProps {
   routine: WorkoutRoutine | null;
   allExercises: Exercise[];
-  isMinimized: boolean;
-  onMinimize: () => void;
-  onLiveStateChange: (summary: ActiveWorkoutSummary) => void;
   onFinish: (savedSession: WorkoutSession) => void;
   onCancel: () => void;
+  onMinimize: () => void;
+  onSummaryChange?: (summary: ActiveWorkoutSummary) => void;
 }
 
 const SET_TYPES_CYCLE: SetType[] = ['NORMAL', 'WARMUP', 'DROP', 'FAILURE'];
@@ -46,11 +45,10 @@ const SET_TYPES_CYCLE: SetType[] = ['NORMAL', 'WARMUP', 'DROP', 'FAILURE'];
 export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   routine,
   allExercises,
-  isMinimized,
-  onMinimize,
-  onLiveStateChange,
   onFinish,
-  onCancel
+  onCancel,
+  onMinimize,
+  onSummaryChange
 }) => {
   const [workoutName, setWorkoutName] = useState(
     routine ? routine.name : '自由力量训练'
@@ -64,7 +62,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   const [restFinishedBanner, setRestFinishedBanner] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // 训练总计时器（收起成胶囊时依然持续计时）
+  // 训练总计时器
   useEffect(() => {
     const id = window.setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
     return () => window.clearInterval(id);
@@ -114,20 +112,16 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     0
   );
 
-  // 实时同步训练摘要给底部悬浮胶囊
+  // 同步实时摘要给底部悬浮胶囊
   useEffect(() => {
-    const restSecondsLeft = restEndTimeMs
-      ? Math.max(0, Math.ceil((restEndTimeMs - Date.now()) / 1000))
-      : 0;
-
-    onLiveStateChange({
-      name: workoutName.trim() || '力量训练',
+    onSummaryChange?.({
+      name: workoutName,
       elapsedSeconds,
-      completedSets: completedSets.length,
+      completedSetsCount: completedSets.length,
       liveVolume,
-      restSecondsLeft
+      restEndTimeMs
     });
-  }, [workoutName, elapsedSeconds, completedSets.length, liveVolume, restEndTimeMs, onLiveStateChange]);
+  }, [workoutName, elapsedSeconds, completedSets.length, liveVolume, restEndTimeMs, onSummaryChange]);
 
   const handleAddExercise = async (exercise: Exercise) => {
     haptics.medium();
@@ -254,6 +248,14 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     setBlocks((prev) => prev.filter((_, idx) => idx !== blockIdx));
   };
 
+  const handleCancelClick = () => {
+    haptics.warning();
+    if (completedSets.length > 0 && !window.confirm('确认放弃本次训练？已记录的组数将不会保存。')) {
+      return;
+    }
+    onCancel();
+  };
+
   const handleFinishWorkout = async () => {
     if (completedSets.length === 0) {
       haptics.warning();
@@ -293,13 +295,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     }
   };
 
-  const handleDiscardWorkout = () => {
-    haptics.warning();
-    if (window.confirm('确认放弃本次训练？当前未保存的组数记录将会清空。')) {
-      onCancel();
-    }
-  };
-
   const formatClock = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
@@ -307,239 +302,235 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   return (
-    <div
-      className={`fixed inset-0 z-40 overflow-y-auto bg-[#0B0E14] ${
-        isMinimized ? 'hidden' : 'animate-slide-up block'
-      }`}
-    >
-      <div className="mx-auto max-w-2xl space-y-4 pb-36">
-        {/* 顶部实时状态栏：左侧向下收起胶囊、中间实时数据、右侧完成训练 */}
-        <div className="sticky top-0 z-30 border-b border-slate-800 bg-[#0B0E14]/95 px-3 py-2.5 backdrop-blur">
-          <div className="flex items-center justify-between gap-2">
+    <div className="animate-slide-up mx-auto max-w-2xl space-y-4 pb-36">
+      {/* 顶部实时状态栏：左侧支持收起为底部胶囊 */}
+      <div className="sticky top-0 z-30 border-b border-slate-800 bg-[#0B0E14]/95 px-3 py-2.5 backdrop-blur">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => {
                 haptics.light();
                 onMinimize();
               }}
-              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
-              title="收起到底部胶囊，随时点击恢复"
+              title="收起到后台"
+              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg bg-slate-800/80 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
-              <ChevronDown className="h-4 w-4 shrink-0 text-blue-400" /> 收起
+              <ChevronDown className="h-4 w-4 shrink-0 text-blue-400" />
+              <span>收起</span>
             </button>
-            <div className="flex min-w-0 items-center gap-2.5 text-[11px] sm:gap-4 sm:text-xs">
-              <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-slate-300">
-                <Clock className="h-3.5 w-3.5 text-blue-400" /> {formatClock(elapsedSeconds)}
-              </span>
-              <span className="shrink-0 whitespace-nowrap font-semibold text-emerald-400">
-                {liveVolume.toFixed(0)} kg
-              </span>
-              <span className="shrink-0 whitespace-nowrap text-slate-400">
-                {completedSets.length} 组
-              </span>
-            </div>
             <button
               type="button"
-              disabled={submitting}
-              onClick={handleFinishWorkout}
-              className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50"
+              onClick={handleCancelClick}
+              title="放弃本次训练"
+              className="flex shrink-0 items-center justify-center rounded-lg p-1.5 text-rose-400 hover:bg-rose-500/10"
             >
-              {submitting ? '保存中...' : '完成训练'}
+              <XCircle className="h-4 w-4 shrink-0" />
             </button>
           </div>
-        </div>
 
-        {/* 训练名称与备注 */}
-        <div className="px-4">
-          <input
-            type="text"
-            value={workoutName}
-            onChange={(e) => setWorkoutName(e.target.value)}
-            className="w-full bg-transparent text-xl font-bold text-white focus:outline-none"
-            placeholder="输入训练标题..."
-          />
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="mt-1 w-full bg-transparent text-xs text-slate-400 placeholder-slate-600 focus:outline-none"
-            placeholder="添加本次训练备注（如：状态、睡眠、肩部活动度感受）..."
-          />
-        </div>
-
-        {/* 动作组数记录卡片列表 */}
-        <div className="space-y-4 px-3 sm:px-4">
-          {blocks.map((block, bIdx) => (
-            <div
-              key={`${block.exercise.id}-${bIdx}`}
-              className="rounded-2xl border border-slate-800 bg-[#131822] p-3 shadow-sm sm:p-4"
-            >
-              <div className="mb-3 flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="flex items-center gap-2 text-base font-bold text-blue-400">
-                    <Dumbbell className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{block.exercise.name}</span>
-                  </h3>
-                  {block.exercise.notes && (
-                    <p className="mt-0.5 text-xs text-slate-400">{block.exercise.notes}</p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removeBlock(bIdx)}
-                  className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
-                  title="移除动作"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* 表头 */}
-              <div className="grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <div>组别</div>
-                <div>上次</div>
-                <div>重量</div>
-                <div>次数</div>
-                <div>RPE</div>
-                <div>完成</div>
-              </div>
-
-              {/* 各组明细 */}
-              <div className="space-y-1.5">
-                {block.sets.map((s, sIdx) => {
-                  const badge = SET_TYPE_BADGE[s.setType];
-                  return (
-                    <div
-                      key={sIdx}
-                      className={`grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 rounded-xl px-1 py-1.5 transition-colors duration-200 ${
-                        s.completed
-                          ? 'bg-emerald-500/15 ring-1 ring-emerald-500/25'
-                          : 'bg-[#0B0E14]/60'
-                      }`}
-                    >
-                      <div className="flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() => cycleSetType(bIdx, sIdx, s.setType)}
-                          title={`点击切换组类型（当前：${badge.label}）`}
-                          className={`flex h-7 w-7 items-center justify-center rounded-md border text-xs font-bold ${badge.color}`}
-                        >
-                          {s.setType === 'NORMAL' ? s.setOrder : badge.short}
-                        </button>
-                      </div>
-                      <div className="truncate text-center font-mono text-[11px] text-slate-400">
-                        {s.previousText || '—'}
-                      </div>
-                      <div>
-                        <input
-                          type="number"
-                          step="0.5"
-                          value={s.weightKg}
-                          onChange={(e) =>
-                            updateSet(bIdx, sIdx, { weightKg: parseFloat(e.target.value) || 0 })
-                          }
-                          className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-white focus:border-blue-500 focus:outline-none sm:text-sm"
-                        />
-                      </div>
-                      <div>
-                        <input
-                          type="number"
-                          value={s.reps}
-                          onChange={(e) =>
-                            updateSet(bIdx, sIdx, { reps: parseInt(e.target.value, 10) || 0 })
-                          }
-                          className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-white focus:border-blue-500 focus:outline-none sm:text-sm"
-                        />
-                      </div>
-                      <div>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min="5"
-                          max="10"
-                          value={s.rpe ?? ''}
-                          onChange={(e) =>
-                            updateSet(bIdx, sIdx, {
-                              rpe: e.target.value ? parseFloat(e.target.value) : undefined
-                            })
-                          }
-                          className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-slate-100 focus:border-blue-500 focus:outline-none"
-                        />
-                      </div>
-                      <div className="flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() => updateSet(bIdx, sIdx, { completed: !s.completed })}
-                          className={`flex h-8 w-9 items-center justify-center rounded-lg ${
-                            s.completed
-                              ? 'animate-check-pop bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
-                              : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
-                          }`}
-                        >
-                          <Check className="h-4 w-4 stroke-[2.5]" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => addSetToBlock(bIdx)}
-                className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-700 py-1.5 text-xs font-medium text-slate-300 hover:border-blue-500 hover:text-blue-400"
-              >
-                <Plus className="h-3.5 w-3.5" /> 添加一组
-              </button>
-            </div>
-          ))}
+          <div className="flex min-w-0 items-center gap-2 text-[11px] sm:gap-3.5 sm:text-xs">
+            <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-slate-300">
+              <Clock className="h-3.5 w-3.5 text-blue-400" /> {formatClock(elapsedSeconds)}
+            </span>
+            <span className="shrink-0 whitespace-nowrap font-semibold text-emerald-400">
+              {liveVolume.toFixed(0)} kg
+            </span>
+            <span className="shrink-0 whitespace-nowrap text-slate-400">
+              {completedSets.length} 组
+            </span>
+          </div>
 
           <button
             type="button"
-            onClick={() => {
-              haptics.light();
-              setShowPicker(true);
-            }}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600/15 py-3.5 text-sm font-semibold text-blue-400 ring-1 ring-blue-500/30 hover:bg-blue-600/25"
+            disabled={submitting}
+            onClick={handleFinishWorkout}
+            className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50"
           >
-            <Plus className="h-4 w-4" /> 添加训练动作
+            {submitting ? '保存中...' : '完成训练'}
           </button>
-
-          {/* 放弃训练移至底部（Hevy 原生防误触交互） */}
-          <button
-            type="button"
-            onClick={handleDiscardWorkout}
-            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-rose-500/30 bg-rose-500/10 py-3 text-xs font-semibold text-rose-400 hover:bg-rose-500/20"
-          >
-            <XCircle className="h-4 w-4" /> 放弃本次训练
-          </button>
-
-          <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-slate-500">
-            <Award className="h-3.5 w-3.5 text-amber-400" />
-            <span>完成正式组后系统将自动计算 Epley 预估 1RM 并判定历史个人最佳 (PR)</span>
-          </div>
         </div>
-
-        {showPicker && (
-          <ExercisePickerModal
-            exercises={allExercises}
-            onSelect={handleAddExercise}
-            onClose={() => setShowPicker(false)}
-          />
-        )}
-
-        {/* 休息结束瞬时视觉提醒条 */}
-        {restFinishedBanner && !isMinimized && (
-          <div className="animate-slide-up fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/50 bg-emerald-600/95 px-4 py-3 text-sm font-bold text-white shadow-2xl backdrop-blur">
-              <BellRing className="h-4 w-4 animate-bounce" />
-              <span>组间休息结束，准备开始下一组！</span>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* 组间倒计时组件常驻挂载，即使训练页收起成胶囊也能在归零时响铃+震动 */}
+      {/* 训练名称与备注 */}
+      <div className="px-4">
+        <input
+          type="text"
+          value={workoutName}
+          onChange={(e) => setWorkoutName(e.target.value)}
+          className="w-full bg-transparent text-xl font-bold text-white focus:outline-none"
+          placeholder="输入训练标题..."
+        />
+        <input
+          type="text"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          className="mt-1 w-full bg-transparent text-xs text-slate-400 placeholder-slate-600 focus:outline-none"
+          placeholder="添加本次训练备注（如：状态、睡眠、肩部活动度感受）..."
+        />
+      </div>
+
+      {/* 动作组数记录卡片列表 */}
+      <div className="space-y-4 px-3 sm:px-4">
+        {blocks.map((block, bIdx) => (
+          <div
+            key={`${block.exercise.id}-${bIdx}`}
+            className="rounded-2xl border border-slate-800 bg-[#131822] p-3 shadow-sm sm:p-4"
+          >
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="flex items-center gap-2 text-base font-bold text-blue-400">
+                  <Dumbbell className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{block.exercise.name}</span>
+                </h3>
+                {block.exercise.notes && (
+                  <p className="mt-0.5 text-xs text-slate-400">{block.exercise.notes}</p>
+                )}
+              </div>
+              <button
+                onClick={() => removeBlock(bIdx)}
+                className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                title="移除动作"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* 表头 */}
+            <div className="grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div>组别</div>
+              <div>上次</div>
+              <div>重量</div>
+              <div>次数</div>
+              <div>RPE</div>
+              <div>完成</div>
+            </div>
+
+            {/* 各组明细 */}
+            <div className="space-y-1.5">
+              {block.sets.map((s, sIdx) => {
+                const badge = SET_TYPE_BADGE[s.setType];
+                return (
+                  <div
+                    key={sIdx}
+                    className={`grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 rounded-xl px-1 py-1.5 transition-colors duration-200 ${
+                      s.completed
+                        ? 'bg-emerald-500/15 ring-1 ring-emerald-500/25'
+                        : 'bg-[#0B0E14]/60'
+                    }`}
+                  >
+                    <div className="flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => cycleSetType(bIdx, sIdx, s.setType)}
+                        title={`点击切换组类型（当前：${badge.label}）`}
+                        className={`flex h-7 w-7 items-center justify-center rounded-md border text-xs font-bold ${badge.color}`}
+                      >
+                        {s.setType === 'NORMAL' ? s.setOrder : badge.short}
+                      </button>
+                    </div>
+                    <div className="truncate text-center font-mono text-[11px] text-slate-400">
+                      {s.previousText || '—'}
+                    </div>
+                    <div>
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={s.weightKg}
+                        onChange={(e) =>
+                          updateSet(bIdx, sIdx, { weightKg: parseFloat(e.target.value) || 0 })
+                        }
+                        className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-white focus:border-blue-500 focus:outline-none sm:text-sm"
+                      />
+                    </div>
+                    <div>
+                      <input
+                        type="number"
+                        value={s.reps}
+                        onChange={(e) =>
+                          updateSet(bIdx, sIdx, { reps: parseInt(e.target.value, 10) || 0 })
+                        }
+                        className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-white focus:border-blue-500 focus:outline-none sm:text-sm"
+                      />
+                    </div>
+                    <div>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="5"
+                        max="10"
+                        value={s.rpe ?? ''}
+                        onChange={(e) =>
+                          updateSet(bIdx, sIdx, {
+                            rpe: e.target.value ? parseFloat(e.target.value) : undefined
+                          })
+                        }
+                        className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-slate-100 focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => updateSet(bIdx, sIdx, { completed: !s.completed })}
+                        className={`flex h-8 w-9 items-center justify-center rounded-lg ${
+                          s.completed
+                            ? 'animate-check-pop bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
+                            : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                        }`}
+                      >
+                        <Check className="h-4 w-4 stroke-[2.5]" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => addSetToBlock(bIdx)}
+              className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-700 py-1.5 text-xs font-medium text-slate-300 hover:border-blue-500 hover:text-blue-400"
+            >
+              <Plus className="h-3.5 w-3.5" /> 添加一组
+            </button>
+          </div>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => {
+            haptics.light();
+            setShowPicker(true);
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600/15 py-3.5 text-sm font-semibold text-blue-400 ring-1 ring-blue-500/30 hover:bg-blue-600/25"
+        >
+          <Plus className="h-4 w-4" /> 添加训练动作
+        </button>
+
+        <div className="flex items-center justify-center gap-2 pt-2 text-[11px] text-slate-500">
+          <Award className="h-3.5 w-3.5 text-amber-400" />
+          <span>完成正式组后系统将自动计算 Epley 预估 1RM 并判定历史个人最佳 (PR)</span>
+        </div>
+      </div>
+
+      {showPicker && (
+        <ExercisePickerModal
+          exercises={allExercises}
+          onSelect={handleAddExercise}
+          onClose={() => setShowPicker(false)}
+        />
+      )}
+
+      {/* 休息结束瞬时视觉提醒条 */}
+      {restFinishedBanner && (
+        <div className="animate-slide-up fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
+          <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/50 bg-emerald-600/95 px-4 py-3 text-sm font-bold text-white shadow-2xl backdrop-blur">
+            <BellRing className="h-4 w-4 animate-bounce" />
+            <span>组间休息结束，准备开始下一组！</span>
+          </div>
+        </div>
+      )}
+
       <RestTimerBar
         endTimeMs={restEndTimeMs}
         totalSeconds={restTotal}

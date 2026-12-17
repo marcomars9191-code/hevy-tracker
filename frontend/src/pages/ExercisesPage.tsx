@@ -85,7 +85,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             <select
               value={newGroup}
               onChange={(e) => setNewGroup(e.target.value as Exclude<MuscleGroup, 'ALL'>)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
             >
               {(['CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'ARMS', 'CORE'] as const).map((g) => (
                 <option key={g} value={g}>
@@ -96,7 +96,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             <select
               value={newEquip}
               onChange={(e) => setNewEquip(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
             >
               <option value="BARBELL">杠铃 (BARBELL)</option>
               <option value="DUMBBELL">哑铃 (DUMBBELL)</option>
@@ -110,7 +110,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             value={newNotes}
             onChange={(e) => setNewNotes(e.target.value)}
             placeholder="动作要点提示（可选）"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 placeholder-slate-400"
           />
           <button
             type="submit"
@@ -142,8 +142,8 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             }}
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
               group === g
-                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
             {MUSCLE_GROUP_LABELS[g]}
@@ -162,7 +162,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                   {ex.name}
                   {ex.isCustom && (
-                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 ring-1 ring-blue-200">
+                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-600">
                       自定义
                     </span>
                   )}

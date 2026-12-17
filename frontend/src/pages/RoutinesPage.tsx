@@ -175,7 +175,7 @@ export const RoutinesPage: React.FC<RoutinesPageProps> = ({
         {routines.map((rt) => (
           <div
             key={rt.id}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300"
+            className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:border-slate-300"
           >
             <div className="flex items-start justify-between">
               <div>

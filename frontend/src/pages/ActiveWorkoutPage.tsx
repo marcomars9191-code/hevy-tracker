@@ -249,7 +249,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const startRestTimer = useCallback((seconds: number) => {
-    // 在用户点击勾选完成组的同步手势内解锁 Web Audio API，防止移动端静音策略拦截
     unlockRestAudio();
     const duration = Math.max(15, seconds || 90);
     setRestFinishedBanner(false);
@@ -400,13 +399,13 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-40 overflow-y-auto bg-[#0B0E14] ${
+      className={`fixed inset-0 z-40 overflow-y-auto bg-[#F8FAFC] ${
         isMinimized ? 'hidden' : 'animate-slide-up block'
       }`}
     >
       <div className="mx-auto max-w-2xl space-y-4 pb-36">
         {/* 顶部实时状态栏：左侧向下收起胶囊、中间实时数据、右侧完成训练 */}
-        <div className="sticky top-0 z-30 border-b border-slate-800 bg-[#0B0E14]/95 px-3 py-2.5 backdrop-blur">
+        <div className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -414,19 +413,19 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                 haptics.light();
                 onMinimize();
               }}
-              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
               title="收起到底部胶囊，随时点击恢复"
             >
-              <ChevronDown className="h-4 w-4 shrink-0 text-blue-400" /> 收起
+              <ChevronDown className="h-4 w-4 shrink-0 text-blue-600" /> 收起
             </button>
             <div className="flex min-w-0 items-center gap-2.5 text-[11px] sm:gap-4 sm:text-xs">
-              <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-slate-300">
-                <Clock className="h-3.5 w-3.5 text-blue-400" /> {formatClock(elapsedSeconds)}
+              <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-slate-700">
+                <Clock className="h-3.5 w-3.5 text-blue-600" /> {formatClock(elapsedSeconds)}
               </span>
-              <span className="shrink-0 whitespace-nowrap font-semibold text-emerald-400">
+              <span className="shrink-0 whitespace-nowrap font-semibold text-emerald-600">
                 {liveVolume.toFixed(0)} kg
               </span>
-              <span className="shrink-0 whitespace-nowrap text-slate-400">
+              <span className="shrink-0 whitespace-nowrap text-slate-500">
                 {completedSets.length} 组
               </span>
             </div>
@@ -434,7 +433,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               type="button"
               disabled={submitting}
               onClick={handleFinishWorkout}
-              className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50"
+              className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
             >
               {submitting ? '保存中...' : '完成训练'}
             </button>
@@ -447,14 +446,14 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             type="text"
             value={workoutName}
             onChange={(e) => setWorkoutName(e.target.value)}
-            className="w-full bg-transparent text-xl font-bold text-white focus:outline-none"
+            className="w-full bg-transparent text-xl font-bold text-slate-900 placeholder-slate-400 focus:outline-none"
             placeholder="输入训练标题..."
           />
           <input
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="mt-1 w-full bg-transparent text-xs text-slate-400 placeholder-slate-600 focus:outline-none"
+            className="mt-1 w-full bg-transparent text-xs text-slate-500 placeholder-slate-400 focus:outline-none"
             placeholder="添加本次训练备注（如：状态、睡眠、肩部活动度感受）..."
           />
         </div>
@@ -464,22 +463,22 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
           {blocks.map((block, bIdx) => (
             <div
               key={`${block.exercise.id}-${bIdx}`}
-              className="rounded-2xl border border-slate-800 bg-[#131822] p-3 shadow-sm sm:p-4"
+              className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"
             >
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="flex items-center gap-2 text-base font-bold text-blue-400">
+                  <h3 className="flex items-center gap-2 text-base font-bold text-blue-600">
                     <Dumbbell className="h-4 w-4 shrink-0" />
                     <span className="truncate">{block.exercise.name}</span>
                   </h3>
                   {block.exercise.notes && (
-                    <p className="mt-0.5 text-xs text-slate-400">{block.exercise.notes}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{block.exercise.notes}</p>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => removeBlock(bIdx)}
-                  className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                  className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-500"
                   title="移除动作"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -487,7 +486,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               </div>
 
               {/* 表头 */}
-              <div className="grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <div>组别</div>
                 <div>上次</div>
                 <div>重量</div>
@@ -505,8 +504,8 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                       key={sIdx}
                       className={`grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 rounded-xl px-1 py-1.5 transition-colors duration-200 ${
                         s.completed
-                          ? 'bg-emerald-500/15 ring-1 ring-emerald-500/25'
-                          : 'bg-[#0B0E14]/60'
+                          ? 'bg-emerald-50 ring-1 ring-emerald-200'
+                          : 'bg-slate-50'
                       }`}
                     >
                       <div className="flex justify-center">
@@ -519,7 +518,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                           {s.setType === 'NORMAL' ? s.setOrder : badge.short}
                         </button>
                       </div>
-                      <div className="truncate text-center font-mono text-[11px] text-slate-400">
+                      <div className="truncate text-center font-mono text-[11px] text-slate-500">
                         {s.previousText || '—'}
                       </div>
                       <div>
@@ -530,7 +529,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                           onChange={(e) =>
                             updateSet(bIdx, sIdx, { weightKg: parseFloat(e.target.value) || 0 })
                           }
-                          className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-white focus:border-blue-500 focus:outline-none sm:text-sm"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                         />
                       </div>
                       <div>
@@ -540,7 +539,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                           onChange={(e) =>
                             updateSet(bIdx, sIdx, { reps: parseInt(e.target.value, 10) || 0 })
                           }
-                          className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-white focus:border-blue-500 focus:outline-none sm:text-sm"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm"
                         />
                       </div>
                       <div>
@@ -555,7 +554,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                               rpe: e.target.value ? parseFloat(e.target.value) : undefined
                             })
                           }
-                          className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-slate-100 focus:border-blue-500 focus:outline-none"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
                         />
                       </div>
                       <div className="flex justify-center">
@@ -564,8 +563,8 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                           onClick={() => updateSet(bIdx, sIdx, { completed: !s.completed })}
                           className={`flex h-8 w-9 items-center justify-center rounded-lg ${
                             s.completed
-                              ? 'animate-check-pop bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
-                              : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                              ? 'animate-check-pop bg-emerald-500 text-white shadow-md shadow-emerald-500/25'
+                              : 'bg-slate-200 text-slate-500 hover:bg-slate-300'
                           }`}
                         >
                           <Check className="h-4 w-4 stroke-[2.5]" />
@@ -579,7 +578,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               <button
                 type="button"
                 onClick={() => addSetToBlock(bIdx)}
-                className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-700 py-1.5 text-xs font-medium text-slate-300 hover:border-blue-500 hover:text-blue-400"
+                className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 py-1.5 text-xs font-medium text-slate-600 hover:border-blue-500 hover:text-blue-600"
               >
                 <Plus className="h-3.5 w-3.5" /> 添加一组
               </button>
@@ -592,7 +591,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               haptics.light();
               setShowPicker(true);
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600/15 py-3.5 text-sm font-semibold text-blue-400 ring-1 ring-blue-500/30 hover:bg-blue-600/25"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-50 py-3.5 text-sm font-semibold text-blue-600 ring-1 ring-blue-200 hover:bg-blue-100"
           >
             <Plus className="h-4 w-4" /> 添加训练动作
           </button>
@@ -601,13 +600,13 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
           <button
             type="button"
             onClick={handleDiscardWorkout}
-            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-rose-500/30 bg-rose-500/10 py-3 text-xs font-semibold text-rose-400 hover:bg-rose-500/20"
+            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-rose-200 bg-rose-50 py-3 text-xs font-semibold text-rose-600 hover:bg-rose-100"
           >
             <XCircle className="h-4 w-4" /> 放弃本次训练
           </button>
 
           <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-slate-500">
-            <Award className="h-3.5 w-3.5 text-amber-400" />
+            <Award className="h-3.5 w-3.5 text-amber-500" />
             <span>每组记录自动本地暂存，切后台或误关 App 重新打开仍可无缝续练</span>
           </div>
         </div>
@@ -623,7 +622,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         {/* 休息结束瞬时视觉提醒条 */}
         {restFinishedBanner && !isMinimized && (
           <div className="animate-slide-up fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/50 bg-emerald-600/95 px-4 py-3 text-sm font-bold text-white shadow-2xl backdrop-blur">
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/40 bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-xl backdrop-blur">
               <BellRing className="h-4 w-4 animate-bounce" />
               <span>组间休息结束，准备开始下一组！</span>
             </div>

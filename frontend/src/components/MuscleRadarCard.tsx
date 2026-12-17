@@ -23,23 +23,23 @@ const STATUS_META: Record<
 > = {
   LOW: {
     badge: '容量偏低',
-    text: 'text-amber-300 bg-amber-500/15 border-amber-500/30',
+    text: 'text-amber-700 bg-amber-50 border-amber-200',
     barColor: 'bg-amber-400'
   },
   MAINTENANCE: {
     badge: '维持/起步',
-    text: 'text-sky-300 bg-sky-500/15 border-sky-500/30',
-    barColor: 'bg-sky-400'
+    text: 'text-sky-700 bg-sky-50 border-sky-200',
+    barColor: 'bg-sky-500'
   },
   OPTIMAL: {
     badge: '黄金增肌',
-    text: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
-    barColor: 'bg-emerald-400'
+    text: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    barColor: 'bg-emerald-500'
   },
   HIGH: {
     badge: '疲劳预警',
-    text: 'text-rose-300 bg-rose-500/15 border-rose-500/30',
-    barColor: 'bg-rose-400'
+    text: 'text-rose-700 bg-rose-50 border-rose-200',
+    barColor: 'bg-rose-500'
   }
 };
 
@@ -59,25 +59,25 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
   const hasHighFatigue = muscles.some((m) => m.status === 'HIGH');
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-[#131822] p-4 space-y-4">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-white">
-            <Activity className="h-4 w-4 text-blue-400" /> 每周各肌群有效组数分布
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <Activity className="h-4 w-4 text-blue-600" /> 每周各肌群有效组数分布
           </h2>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+          <p className="mt-0.5 text-[11px] text-slate-500">
             仅统计已完成正式组（已剔除热身组） · 增肌黄金建议 10-20 组/周
           </p>
         </div>
 
-        <div className="flex shrink-0 rounded-lg border border-slate-700 bg-[#0B0E14] p-0.5 text-[11px]">
+        <div className="flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px]">
           <button
             onClick={() => {
               haptics.light();
               setDays(7);
             }}
             className={`rounded-md px-2.5 py-1 font-medium transition ${
-              days === 7 ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
+              days === 7 ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             近 7 天
@@ -88,7 +88,7 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
               setDays(28);
             }}
             className={`rounded-md px-2.5 py-1 font-medium transition ${
-              days === 28 ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
+              days === 28 ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             28天周均
@@ -100,10 +100,10 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
       <div className="h-60 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <RadarChart cx="50%" cy="50%" outerRadius="74%" data={muscles}>
-            <PolarGrid stroke="#252E40" />
+            <PolarGrid stroke="#CBD5E1" />
             <PolarAngleAxis
               dataKey="label"
-              tick={{ fill: '#CBD5E1', fontSize: 12, fontWeight: 600 }}
+              tick={{ fill: '#334155', fontSize: 12, fontWeight: 600 }}
             />
             <PolarRadiusAxis
               angle={30}
@@ -113,8 +113,9 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#0B0E14',
-                borderColor: '#334155',
+                backgroundColor: '#FFFFFF',
+                borderColor: '#E2E8F0',
+                color: '#0F172A',
                 borderRadius: 12,
                 fontSize: 12
               }}
@@ -123,10 +124,10 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
             <Radar
               name="有效组数"
               dataKey="weeklyAvgSets"
-              stroke="#38BDF8"
+              stroke="#2563EB"
               strokeWidth={2}
-              fill="#2563EB"
-              fillOpacity={0.45}
+              fill="#3B82F6"
+              fillOpacity={0.3}
             />
           </RadarChart>
         </ResponsiveContainer>
@@ -137,16 +138,16 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
         <div
           className={`flex items-start gap-2 rounded-xl border p-3 text-xs ${
             hasHighFatigue
-              ? 'border-rose-500/35 bg-rose-500/10 text-rose-200'
-              : 'border-blue-500/30 bg-blue-500/10 text-blue-200'
+              ? 'border-rose-200 bg-rose-50 text-rose-800'
+              : 'border-blue-200 bg-blue-50 text-blue-800'
           }`}
         >
           {hasHighFatigue ? (
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           ) : data.totalWorkingSets >= 30 ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
           ) : (
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
           )}
           <div>
             <div className="font-semibold">
@@ -165,12 +166,12 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
           return (
             <div
               key={m.muscleGroup}
-              className="rounded-xl border border-slate-800/90 bg-[#0B0E14]/70 p-2.5"
+              className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-white">{m.label}</span>
-                  <span className="font-mono text-xs text-slate-300">
+                  <span className="text-xs font-bold text-slate-900">{m.label}</span>
+                  <span className="font-mono text-xs text-slate-600">
                     {m.weeklyAvgSets} 组/周
                   </span>
                 </div>
@@ -180,13 +181,13 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
                   {meta.badge}
                 </span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${meta.barColor}`}
                   style={{ width: `${fillPct}%` }}
                 />
               </div>
-              <p className="mt-1.5 text-[11px] leading-snug text-slate-400">{m.advice}</p>
+              <p className="mt-1.5 text-[11px] leading-snug text-slate-500">{m.advice}</p>
             </div>
           );
         })}

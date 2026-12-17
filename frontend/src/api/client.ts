@@ -8,17 +8,21 @@ import {
   WorkoutSession,
   WorkoutSetItem
 } from '../types/workout';
-import { APP_VERSION_CODE, APP_VERSION_NAME, DEFAULT_API_BASE_URL } from '../config/appVersion';
+import {
+  APP_VERSION_CODE,
+  APP_VERSION_NAME,
+  BUILD_GITHUB_TOKEN,
+  BUILD_UPDATE_FEED_URL,
+  DEFAULT_API_BASE_URL
+} from '../config/appVersion';
 import { localDb } from '../storage/localDb';
 
 export type StorageMode = 'LOCAL' | 'REMOTE';
 
 const STORAGE_KEY_MODE = 'hevy_storage_mode';
 const STORAGE_KEY_API_URL = 'hevy_api_base_url';
-const STORAGE_KEY_UPDATE_URL = 'hevy_update_feed_url';
-const STORAGE_KEY_GITHUB_TOKEN = 'hevy_github_token';
 
-export const DEFAULT_GITHUB_RELEASE_API =
+const INTERNAL_RELEASE_API =
   'https://api.github.com/repos/marcomars9191-code/hevy-tracker/releases/latest';
 
 export function getStorageMode(): StorageMode {
@@ -26,7 +30,6 @@ export function getStorageMode(): StorageMode {
   if (saved === 'REMOTE' || saved === 'LOCAL') {
     return saved;
   }
-  // 默认本地离线模式：装上 APK 无需服务器即可直接在健身房使用
   return 'LOCAL';
 }
 
@@ -48,33 +51,6 @@ export function setApiBaseUrl(url: string): void {
     window.localStorage.removeItem(STORAGE_KEY_API_URL);
   } else {
     window.localStorage.setItem(STORAGE_KEY_API_URL, cleaned);
-  }
-}
-
-export function getUpdateFeedUrl(): string {
-  const saved = window.localStorage.getItem(STORAGE_KEY_UPDATE_URL);
-  return saved && saved.trim() ? saved.trim() : DEFAULT_GITHUB_RELEASE_API;
-}
-
-export function setUpdateFeedUrl(url: string): void {
-  const cleaned = url.trim();
-  if (!cleaned) {
-    window.localStorage.removeItem(STORAGE_KEY_UPDATE_URL);
-  } else {
-    window.localStorage.setItem(STORAGE_KEY_UPDATE_URL, cleaned);
-  }
-}
-
-export function getGithubToken(): string {
-  return window.localStorage.getItem(STORAGE_KEY_GITHUB_TOKEN) || '';
-}
-
-export function setGithubToken(token: string): void {
-  const cleaned = token.trim();
-  if (!cleaned) {
-    window.localStorage.removeItem(STORAGE_KEY_GITHUB_TOKEN);
-  } else {
-    window.localStorage.setItem(STORAGE_KEY_GITHUB_TOKEN, cleaned);
   }
 }
 
@@ -136,18 +112,17 @@ export function hasUpdateAvailable(info: AppVersionInfo | null): boolean {
 }
 
 export const workoutApi = {
-  // 应用版本检测：远程模式走后端 /app/version，本地模式直连 GitHub Releases 或自定义 JSON
+  // 应用版本检测：接口完全内置于代码中，不在界面暴露
   getLatestVersion: async (): Promise<AppVersionInfo> => {
     if (getStorageMode() === 'REMOTE') {
       const { data } = await api.get<AppVersionInfo>('/app/version');
       return data;
     }
 
-    const feedUrl = getUpdateFeedUrl();
-    const token = getGithubToken();
+    const feedUrl = BUILD_UPDATE_FEED_URL.trim() || INTERNAL_RELEASE_API;
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (token && feedUrl.includes('api.github.com')) {
-      headers.Authorization = `Bearer ${token}`;
+    if (BUILD_GITHUB_TOKEN && feedUrl.includes('api.github.com')) {
+      headers.Authorization = `Bearer ${BUILD_GITHUB_TOKEN}`;
     }
 
     const { data } = await axios.get<Record<string, unknown>>(feedUrl, {
@@ -168,7 +143,7 @@ export const workoutApi = {
       const notes =
         typeof data.body === 'string' && data.body.trim()
           ? data.body.trim()
-          : `发现新版本 v${tagName}，点击即可下载安装最新 APK。`;
+          : `发现新版本 v${tagName}，点击即可下载安装最新安装包。`;
 
       return {
         versionCode: 0,
@@ -179,7 +154,7 @@ export const workoutApi = {
       };
     }
 
-    // 兼容自定义 version.json 响应结构
+    // 兼容自定义 JSON 版本清单结构
     return {
       versionCode: Number(data.versionCode) || 0,
       versionName: String(data.versionName || APP_VERSION_NAME),
@@ -187,14 +162,6 @@ export const workoutApi = {
       downloadUrl: String(data.downloadUrl || ''),
       forceUpdate: Boolean(data.forceUpdate)
     };
-  },
-
-  checkServerHealth: async (
-    customBaseUrl?: string
-  ): Promise<{ status: string; versionName?: string; versionCode?: number }> => {
-    const base = (customBaseUrl || getApiBaseUrl()).trim().replace(/\/+$/, '');
-    const { data } = await axios.get(`${base}/app/health`, { timeout: 6000 });
-    return data;
   },
 
   resetLocalDemoData: (): void => {

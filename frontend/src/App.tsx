@@ -9,7 +9,6 @@ import {
 } from './types/workout';
 import {
   AppVersionInfo,
-  getStorageMode,
   hasUpdateAvailable,
   workoutApi
 } from './api/client';
@@ -19,7 +18,7 @@ import { ActiveWorkoutPage } from './pages/ActiveWorkoutPage';
 import { ExercisesPage } from './pages/ExercisesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { UpdatePromptModal } from './components/UpdatePromptModal';
-import { ServerSettingsModal } from './components/ServerSettingsModal';
+import { ServerSettingsModal, UpdateCheckStatus } from './components/ServerSettingsModal';
 import { ActiveWorkoutPill, ActiveWorkoutSummary } from './components/ActiveWorkoutPill';
 import {
   ActiveWorkoutDraft,
@@ -86,10 +85,9 @@ export default function App() {
   );
   const [justCompletedSession, setJustCompletedSession] = useState<WorkoutSession | null>(null);
 
-  // 版本检测与运行模式设置状态
+  // 版本检测与设置弹窗状态
   const [availableUpdate, setAvailableUpdate] = useState<AppVersionInfo | null>(null);
   const [showSettings, setShowSettings] = useState(false);
-  const [storageMode, setStorageModeState] = useState(getStorageMode());
 
   useEffect(() => {
     if (!restoredNotice) return;
@@ -98,7 +96,6 @@ export default function App() {
   }, [restoredNotice]);
 
   const loadAll = useCallback(async () => {
-    setStorageModeState(getStorageMode());
     try {
       const [exData, rtData, wkData, stData, bmData] = await Promise.all([
         workoutApi.getExercises(),
@@ -117,24 +114,23 @@ export default function App() {
     }
   }, []);
 
-  const checkForUpdate = useCallback(async (manual = false) => {
+  const checkForUpdate = useCallback(async (): Promise<UpdateCheckStatus> => {
     try {
       const info = await workoutApi.getLatestVersion();
       if (hasUpdateAvailable(info)) {
+        setShowSettings(false);
         setAvailableUpdate(info);
-      } else if (manual) {
-        alert(`当前已是最新版本（v${APP_VERSION_NAME}）`);
+        return 'updated';
       }
+      return 'latest';
     } catch {
-      if (manual) {
-        alert('检查更新失败：若为私有 GitHub 仓库，请在设置中填写 GitHub Token 或自定义公开 version.json 链接。');
-      }
+      return 'error';
     }
   }, []);
 
   useEffect(() => {
     loadAll();
-    checkForUpdate(false);
+    void checkForUpdate();
   }, [loadAll, checkForUpdate]);
 
   const confirmReplaceOngoingWorkout = (): boolean => {
@@ -236,24 +232,15 @@ export default function App() {
         </div>
       )}
 
-      {/* 顶部轻量应用栏：品牌 + 主题切换 + 设置/更新入口（防窄屏挤占截断） */}
+      {/* 顶部清爽应用栏：品牌 + 版本号 + 主题切换 + 设置 */}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800/80 dark:bg-[#0B0E14]/90">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
               Hevy Tracker
             </span>
-            <span className="hidden shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400 sm:inline-block">
+            <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
               v{APP_VERSION_NAME}
-            </span>
-            <span
-              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
-                storageMode === 'LOCAL'
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-0'
-                  : 'bg-blue-50 text-blue-700 ring-1 ring-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-0'
-              }`}
-            >
-              {storageMode === 'LOCAL' ? '离线' : '云端'}
             </span>
           </div>
 
@@ -409,12 +396,12 @@ export default function App() {
         />
       )}
 
-      {/* 运行模式与版本检查设置弹窗 */}
+      {/* 应用设置弹窗 */}
       {showSettings && (
         <ServerSettingsModal
           onClose={() => setShowSettings(false)}
           onSaved={loadAll}
-          onManualCheckUpdate={() => checkForUpdate(true)}
+          onManualCheckUpdate={checkForUpdate}
         />
       )}
     </div>

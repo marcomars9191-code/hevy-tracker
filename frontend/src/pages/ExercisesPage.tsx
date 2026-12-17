@@ -27,7 +27,10 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim()) return;
+    if (!newName.trim()) {
+      haptics.warning();
+      return;
+    }
     try {
       await workoutApi.createExercise({
         name: newName.trim(),
@@ -47,14 +50,13 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4 pb-24">
+    <div className="animate-tab-enter mx-auto max-w-2xl space-y-4 p-4 pb-24">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-white">动作库 ({exercises.length})</h1>
           <p className="text-xs text-slate-400">按肌群与器械检索，或添加你的专属康复/孤立动作</p>
         </div>
         <button
-          type="button"
           onClick={() => {
             haptics.light();
             setShowAdd((v) => !v);
@@ -134,13 +136,12 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
         {(Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[]).map((g) => (
           <button
             key={g}
-            type="button"
             onClick={() => {
               haptics.light();
               setGroup(g);
             }}
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-              group === g ? 'bg-blue-600 text-white shadow' : 'bg-[#131822] text-slate-400 hover:text-white'
+              group === g ? 'bg-blue-600 text-white shadow shadow-blue-600/25' : 'bg-[#131822] text-slate-400 hover:text-white'
             }`}
           >
             {MUSCLE_GROUP_LABELS[g]}
@@ -152,7 +153,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
         {filtered.map((ex) => (
           <div key={ex.id} className="flex items-center justify-between py-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-800 text-blue-400">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-blue-400">
                 <Dumbbell className="h-4 w-4" />
               </div>
               <div>

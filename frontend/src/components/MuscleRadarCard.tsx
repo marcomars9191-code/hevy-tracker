@@ -72,29 +72,23 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
 
         <div className="flex shrink-0 rounded-lg border border-slate-700 bg-[#0B0E14] p-0.5 text-[11px]">
           <button
-            type="button"
             onClick={() => {
-              if (days !== 7) {
-                haptics.light();
-                setDays(7);
-              }
+              haptics.light();
+              setDays(7);
             }}
             className={`rounded-md px-2.5 py-1 font-medium transition ${
-              days === 7 ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+              days === 7 ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             近 7 天
           </button>
           <button
-            type="button"
             onClick={() => {
-              if (days !== 28) {
-                haptics.light();
-                setDays(28);
-              }
+              haptics.light();
+              setDays(28);
             }}
             className={`rounded-md px-2.5 py-1 font-medium transition ${
-              days === 28 ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+              days === 28 ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             28天周均
@@ -188,7 +182,7 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
               </div>
               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${meta.barColor}`}
+                  className={`h-full rounded-full transition-all duration-300 ${meta.barColor}`}
                   style={{ width: `${fillPct}%` }}
                 />
               </div>

@@ -24,12 +24,11 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="animate-slide-up flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-800 bg-[#131822] shadow-2xl sm:rounded-2xl">
+    <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4">
+      <div className="animate-slide-up flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-800 bg-[#131822] sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
           <h3 className="text-base font-semibold text-white">选择训练动作</h3>
           <button
-            type="button"
             onClick={() => {
               haptics.light();
               onClose();
@@ -55,14 +54,13 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
             {(Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[]).map((g) => (
               <button
                 key={g}
-                type="button"
                 onClick={() => {
                   haptics.light();
                   setGroup(g);
                 }}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${
                   group === g
-                    ? 'bg-blue-600 text-white shadow'
+                    ? 'bg-blue-600 text-white shadow shadow-blue-600/25'
                     : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
                 }`}
               >
@@ -76,7 +74,6 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
           {filtered.map((ex) => (
             <button
               key={ex.id}
-              type="button"
               onClick={() => {
                 haptics.medium();
                 onSelect(ex);
@@ -84,7 +81,7 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
               className="flex w-full items-center justify-between py-3 text-left transition hover:bg-slate-800/40"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">
                   <Dumbbell className="h-4 w-4" />
                 </div>
                 <div>

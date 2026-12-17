@@ -99,7 +99,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
       <div className="animate-modal-pop max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-800 bg-[#131822] shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -111,7 +111,6 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
             <h3 className="text-sm font-bold text-white">运行模式与版本更新</h3>
           </div>
           <button
-            type="button"
             onClick={() => {
               haptics.light();
               onClose();
@@ -130,7 +129,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  haptics.light();
+                  haptics.medium();
                   setMode('LOCAL');
                 }}
                 className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition ${
@@ -147,7 +146,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  haptics.light();
+                  haptics.medium();
                   setMode('REMOTE');
                 }}
                 className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition ${
@@ -219,7 +218,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
 
               {testResult && (
                 <div
-                  className={`flex items-start gap-2 rounded-xl border p-2.5 text-xs ${
+                  className={`animate-modal-pop flex items-start gap-2 rounded-xl border p-2.5 text-xs ${
                     testResult.ok
                       ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
                       : 'border-rose-500/30 bg-rose-500/10 text-rose-200'
@@ -248,7 +247,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
           <button
             type="button"
             onClick={handleSave}
-            className="w-full rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow shadow-blue-600/20 hover:bg-blue-500"
+            className="w-full rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow shadow-blue-600/25 hover:bg-blue-500"
           >
             保存设置并刷新数据
           </button>

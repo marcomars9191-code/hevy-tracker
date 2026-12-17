@@ -52,7 +52,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   >([]);
   const [weightInput, setWeightInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
-  const [weightSavedToast, setWeightSavedToast] = useState(false);
 
   // 备份导入/导出状态
   const [importMode, setImportMode] = useState<'MERGE' | 'OVERWRITE'>('MERGE');
@@ -78,17 +77,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       haptics.warning();
       return;
     }
+    haptics.success();
     const today = new Date().toISOString().slice(0, 10);
     await workoutApi.saveBodyMetric({
       recordDate: today,
       weightKg: w,
       notes: noteInput.trim() || undefined
     });
-    haptics.success();
     setWeightInput('');
     setNoteInput('');
-    setWeightSavedToast(true);
-    window.setTimeout(() => setWeightSavedToast(false), 2000);
     onRefreshMetrics();
   };
 
@@ -104,6 +101,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   };
 
   const handleExportJson = async () => {
+    haptics.medium();
     try {
       const blob = await workoutApi.exportJsonBackup();
       const dateStr = new Date().toISOString().slice(0, 10);
@@ -116,6 +114,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   };
 
   const handleExportCsv = async () => {
+    haptics.medium();
     try {
       const blob = await workoutApi.exportCsvWorkouts();
       const dateStr = new Date().toISOString().slice(0, 10);
@@ -143,8 +142,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       const text = await file.text();
       const parsed = JSON.parse(text);
       const summary = await workoutApi.importJsonBackup(parsed, importMode);
-      haptics.success();
       setImportResult(summary);
+      haptics.success();
       onRefreshMetrics();
     } catch {
       haptics.warning();
@@ -156,7 +155,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 p-4 pb-24">
+    <div className="animate-tab-enter mx-auto max-w-2xl space-y-5 p-4 pb-24">
       <div>
         <h1 className="text-xl font-bold text-white">训练数据看板</h1>
         <p className="text-xs text-slate-400">渐进超负荷追踪 · 肌群周容量、1RM 曲线与体重趋势</p>
@@ -267,18 +266,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <span className="flex items-center gap-1.5 text-sm font-semibold text-white">
             <Scale className="h-4 w-4 text-sky-400" /> 体重变化追踪 (kg)
           </span>
-          <div className="flex items-center gap-2">
-            {weightSavedToast && (
-              <span className="animate-check-pop rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                已记录 ✓
-              </span>
-            )}
-            {bodyMetrics.length > 0 && (
-              <span className="font-mono text-xs text-sky-400">
-                最新：{bodyMetrics[bodyMetrics.length - 1].weightKg} kg
-              </span>
-            )}
-          </div>
+          {bodyMetrics.length > 0 && (
+            <span className="font-mono text-xs text-sky-400">
+              最新：{bodyMetrics[bodyMetrics.length - 1].weightKg} kg
+            </span>
+          )}
         </div>
 
         <form onSubmit={handleAddWeight} className="flex w-full items-center gap-2">
@@ -339,7 +331,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
         <div className="grid grid-cols-2 gap-2.5">
           <button
-            type="button"
             onClick={handleExportJson}
             className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-blue-500/40 bg-blue-600/15 px-2 py-2.5 text-xs font-semibold text-blue-300 hover:bg-blue-600/25"
           >
@@ -347,7 +338,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <span>导出 JSON 备份</span>
           </button>
           <button
-            type="button"
             onClick={handleExportCsv}
             className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/40 bg-emerald-600/15 px-2 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-600/25"
           >
@@ -380,7 +370,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             className="hidden"
           />
           <button
-            type="button"
             disabled={importing}
             onClick={() => {
               haptics.light();
@@ -394,7 +383,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {importResult && (
-          <div className="animate-slide-up flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+          <div className="animate-modal-pop flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <div>
               <div className="font-semibold">

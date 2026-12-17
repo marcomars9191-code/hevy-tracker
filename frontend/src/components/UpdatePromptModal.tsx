@@ -23,7 +23,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
       <div className="animate-modal-pop w-full max-w-sm overflow-hidden rounded-2xl border border-blue-500/40 bg-[#131822] shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 bg-blue-600/10 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -32,7 +32,6 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
           </div>
           {!versionInfo.forceUpdate && (
             <button
-              type="button"
               onClick={() => {
                 haptics.light();
                 onDismiss();
@@ -63,7 +62,6 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
           <div className="flex gap-2 pt-1">
             {!versionInfo.forceUpdate && (
               <button
-                type="button"
                 onClick={() => {
                   haptics.light();
                   onDismiss();
@@ -74,7 +72,6 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
               </button>
             )}
             <button
-              type="button"
               onClick={handleUpdateNow}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow shadow-blue-600/25 hover:bg-blue-500"
             >

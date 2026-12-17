@@ -16,3 +16,11 @@ spring:
 
 server:
   port: 8080
+
+app:
+  version:
+    code: ${APP_VERSION_CODE:1}
+    name: ${APP_VERSION_NAME:1.0.0}
+    release-notes: ${APP_RELEASE_NOTES:初始正式版：包含训练计划模板、实时组数记录、肌群周容量雷达图与 JSON/CSV 备份恢复。}
+    download-url: ${APP_DOWNLOAD_URL:https://github.com/marcomars9191-code/hevy-tracker/releases/latest}
+    force-update: ${APP_FORCE_UPDATE:false}

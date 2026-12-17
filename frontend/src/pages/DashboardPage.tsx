@@ -16,7 +16,6 @@ import {
   Calendar,
   Scale,
   Plus,
-  Download,
   Upload,
   FileJson,
   FileSpreadsheet,
@@ -258,26 +257,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           )}
         </div>
 
-        <form onSubmit={handleAddWeight} className="flex gap-2">
+        <form onSubmit={handleAddWeight} className="flex w-full items-center gap-2">
           <input
             type="number"
             step="0.1"
             required
             value={weightInput}
             onChange={(e) => setWeightInput(e.target.value)}
-            placeholder="今日体重 kg"
-            className="w-28 rounded-xl border border-slate-700 bg-[#0B0E14] px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none"
+            placeholder="体重 kg"
+            className="w-24 min-w-0 shrink-0 rounded-xl border border-slate-700 bg-[#0B0E14] px-2.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none"
           />
           <input
             type="text"
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
             placeholder="备注（如：晨起空腹）"
-            className="flex-1 rounded-xl border border-slate-700 bg-[#0B0E14] px-3 py-1.5 text-xs text-slate-300 focus:border-blue-500 focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-[#0B0E14] px-2.5 py-2 text-xs text-slate-300 focus:border-blue-500 focus:outline-none"
           />
           <button
             type="submit"
-            className="flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500"
           >
             <Plus className="h-3.5 w-3.5" /> 记录
           </button>
@@ -317,17 +316,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="grid grid-cols-2 gap-2.5">
           <button
             onClick={handleExportJson}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-blue-500/40 bg-blue-600/15 py-2.5 text-xs font-semibold text-blue-300 hover:bg-blue-600/25"
+            className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-blue-500/40 bg-blue-600/15 px-2 py-2.5 text-xs font-semibold text-blue-300 hover:bg-blue-600/25"
           >
-            <FileJson className="h-4 w-4" />
-            <Download className="h-3.5 w-3.5" /> 导出 JSON 全量备份
+            <FileJson className="h-4 w-4 shrink-0" />
+            <span>导出 JSON 备份</span>
           </button>
           <button
             onClick={handleExportCsv}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-600/15 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-600/25"
+            className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/40 bg-emerald-600/15 px-2 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-600/25"
           >
-            <FileSpreadsheet className="h-4 w-4" />
-            <Download className="h-3.5 w-3.5" /> 导出训练明细 CSV
+            <FileSpreadsheet className="h-4 w-4 shrink-0" />
+            <span>导出 CSV 明细</span>
           </button>
         </div>
 

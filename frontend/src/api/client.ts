@@ -8,10 +8,34 @@ import {
   WorkoutSession,
   WorkoutSetItem
 } from '../types/workout';
+import { DEFAULT_API_BASE_URL } from '../config/appVersion';
+
+const STORAGE_KEY_API_URL = 'hevy_api_base_url';
+
+export function getApiBaseUrl(): string {
+  const saved = window.localStorage.getItem(STORAGE_KEY_API_URL);
+  if (saved && saved.trim()) {
+    return saved.trim().replace(/\/+$/, '');
+  }
+  return DEFAULT_API_BASE_URL.replace(/\/+$/, '');
+}
+
+export function setApiBaseUrl(url: string): void {
+  const cleaned = url.trim().replace(/\/+$/, '');
+  if (!cleaned) {
+    window.localStorage.removeItem(STORAGE_KEY_API_URL);
+  } else {
+    window.localStorage.setItem(STORAGE_KEY_API_URL, cleaned);
+  }
+}
 
 const api = axios.create({
-  baseURL: '/api',
-  timeout: 8000
+  timeout: 10000
+});
+
+api.interceptors.request.use((config) => {
+  config.baseURL = getApiBaseUrl();
+  return config;
 });
 
 export interface ImportSummary {
@@ -22,7 +46,29 @@ export interface ImportSummary {
   bodyMetricsImported: number;
 }
 
+export interface AppVersionInfo {
+  versionCode: number;
+  versionName: string;
+  releaseNotes: string;
+  downloadUrl: string;
+  forceUpdate: boolean;
+}
+
 export const workoutApi = {
+  // 应用版本检测与连通性测试
+  getLatestVersion: async (): Promise<AppVersionInfo> => {
+    const { data } = await api.get<AppVersionInfo>('/app/version');
+    return data;
+  },
+
+  checkServerHealth: async (
+    customBaseUrl?: string
+  ): Promise<{ status: string; versionName?: string; versionCode?: number }> => {
+    const base = (customBaseUrl || getApiBaseUrl()).trim().replace(/\/+$/, '');
+    const { data } = await axios.get(`${base}/app/health`, { timeout: 6000 });
+    return data;
+  },
+
   // 动作库
   getExercises: async (muscleGroup?: string, keyword?: string): Promise<Exercise[]> => {
     const { data } = await api.get<Exercise[]>('/exercises', {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Dumbbell, LayoutList, BarChart3, Award } from 'lucide-react';
+import { Dumbbell, LayoutList, BarChart3, Award, Settings } from 'lucide-react';
 import {
   BodyMetric,
   Exercise,
@@ -7,11 +7,14 @@ import {
   WorkoutRoutine,
   WorkoutSession
 } from './types/workout';
-import { workoutApi } from './api/client';
+import { AppVersionInfo, workoutApi } from './api/client';
+import { APP_VERSION_CODE, APP_VERSION_NAME } from './config/appVersion';
 import { RoutinesPage } from './pages/RoutinesPage';
 import { ActiveWorkoutPage } from './pages/ActiveWorkoutPage';
 import { ExercisesPage } from './pages/ExercisesPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { UpdatePromptModal } from './components/UpdatePromptModal';
+import { ServerSettingsModal } from './components/ServerSettingsModal';
 
 type Tab = 'workout' | 'exercises' | 'stats';
 
@@ -27,6 +30,10 @@ export default function App() {
   const [activeMode, setActiveMode] = useState(false);
   const [selectedRoutine, setSelectedRoutine] = useState<WorkoutRoutine | null>(null);
   const [justCompletedSession, setJustCompletedSession] = useState<WorkoutSession | null>(null);
+
+  // 版本检测与服务器设置状态
+  const [availableUpdate, setAvailableUpdate] = useState<AppVersionInfo | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -47,9 +54,25 @@ export default function App() {
     }
   }, []);
 
+  const checkForUpdate = useCallback(async (manual = false) => {
+    try {
+      const info = await workoutApi.getLatestVersion();
+      if (info && info.versionCode > APP_VERSION_CODE) {
+        setAvailableUpdate(info);
+      } else if (manual) {
+        alert(`当前已是最新版本（v${APP_VERSION_NAME}）`);
+      }
+    } catch {
+      if (manual) {
+        alert('检查更新失败，请确认后端服务器地址配置正确。');
+      }
+    }
+  }, []);
+
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+    checkForUpdate(false);
+  }, [loadAll, checkForUpdate]);
 
   const handleStartRoutine = (routine: WorkoutRoutine) => {
     setSelectedRoutine(routine);
@@ -85,6 +108,25 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0B0E14] text-slate-100">
+      {/* 顶部轻量应用栏：品牌 + 服务器/检查更新入口 */}
+      <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-[#0B0E14]/90 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-extrabold tracking-tight text-white">Hevy Tracker</span>
+            <span className="rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+              v{APP_VERSION_NAME}
+            </span>
+          </div>
+          <button
+            onClick={() => setShowSettings(true)}
+            className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#131822] px-2.5 py-1 text-xs text-slate-300 hover:border-slate-700 hover:text-white"
+          >
+            <Settings className="h-3.5 w-3.5 text-blue-400" />
+            <span>服务器 / 更新</span>
+          </button>
+        </div>
+      </header>
+
       {/* 刚完成训练时的 PR 祝贺横幅 */}
       {justCompletedSession && (
         <div className="mx-auto max-w-2xl px-4 pt-4">
@@ -165,6 +207,23 @@ export default function App() {
           </button>
         </div>
       </nav>
+
+      {/* 自动版本更新弹窗 */}
+      {availableUpdate && (
+        <UpdatePromptModal
+          versionInfo={availableUpdate}
+          onDismiss={() => setAvailableUpdate(null)}
+        />
+      )}
+
+      {/* 服务器连接与版本检查设置弹窗 */}
+      {showSettings && (
+        <ServerSettingsModal
+          onClose={() => setShowSettings(false)}
+          onSaved={loadAll}
+          onManualCheckUpdate={() => checkForUpdate(true)}
+        />
+      )}
     </div>
   );
 }

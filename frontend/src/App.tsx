@@ -7,8 +7,13 @@ import {
   WorkoutRoutine,
   WorkoutSession
 } from './types/workout';
-import { AppVersionInfo, workoutApi } from './api/client';
-import { APP_VERSION_CODE, APP_VERSION_NAME } from './config/appVersion';
+import {
+  AppVersionInfo,
+  getStorageMode,
+  hasUpdateAvailable,
+  workoutApi
+} from './api/client';
+import { APP_VERSION_NAME } from './config/appVersion';
 import { RoutinesPage } from './pages/RoutinesPage';
 import { ActiveWorkoutPage } from './pages/ActiveWorkoutPage';
 import { ExercisesPage } from './pages/ExercisesPage';
@@ -31,11 +36,13 @@ export default function App() {
   const [selectedRoutine, setSelectedRoutine] = useState<WorkoutRoutine | null>(null);
   const [justCompletedSession, setJustCompletedSession] = useState<WorkoutSession | null>(null);
 
-  // 版本检测与服务器设置状态
+  // 版本检测与运行模式设置状态
   const [availableUpdate, setAvailableUpdate] = useState<AppVersionInfo | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [storageMode, setStorageModeState] = useState(getStorageMode());
 
   const loadAll = useCallback(async () => {
+    setStorageModeState(getStorageMode());
     try {
       const [exData, rtData, wkData, stData, bmData] = await Promise.all([
         workoutApi.getExercises(),
@@ -57,14 +64,14 @@ export default function App() {
   const checkForUpdate = useCallback(async (manual = false) => {
     try {
       const info = await workoutApi.getLatestVersion();
-      if (info && info.versionCode > APP_VERSION_CODE) {
+      if (hasUpdateAvailable(info)) {
         setAvailableUpdate(info);
       } else if (manual) {
         alert(`当前已是最新版本（v${APP_VERSION_NAME}）`);
       }
     } catch {
       if (manual) {
-        alert('检查更新失败，请确认后端服务器地址配置正确。');
+        alert('检查更新失败：若为私有 GitHub 仓库，请在设置中填写 GitHub Token 或自定义公开 version.json 链接。');
       }
     }
   }, []);
@@ -108,7 +115,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0B0E14] text-slate-100">
-      {/* 顶部轻量应用栏：品牌 + 服务器/检查更新入口 */}
+      {/* 顶部轻量应用栏：品牌 + 当前存储模式 / 检查更新入口 */}
       <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-[#0B0E14]/90 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-2.5">
           <div className="flex items-center gap-2">
@@ -116,13 +123,22 @@ export default function App() {
             <span className="rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
               v{APP_VERSION_NAME}
             </span>
+            <span
+              className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
+                storageMode === 'LOCAL'
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-blue-500/15 text-blue-300'
+              }`}
+            >
+              {storageMode === 'LOCAL' ? '本地离线' : '云端模式'}
+            </span>
           </div>
           <button
             onClick={() => setShowSettings(true)}
             className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#131822] px-2.5 py-1 text-xs text-slate-300 hover:border-slate-700 hover:text-white"
           >
             <Settings className="h-3.5 w-3.5 text-blue-400" />
-            <span>服务器 / 更新</span>
+            <span>模式 / 更新</span>
           </button>
         </div>
       </header>
@@ -216,7 +232,7 @@ export default function App() {
         />
       )}
 
-      {/* 服务器连接与版本检查设置弹窗 */}
+      {/* 运行模式与版本检查设置弹窗 */}
       {showSettings && (
         <ServerSettingsModal
           onClose={() => setShowSettings(false)}

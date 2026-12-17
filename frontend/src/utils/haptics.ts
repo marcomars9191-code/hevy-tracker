@@ -1,79 +1,26 @@
 import { isRestVibrateEnabled } from './restAlert';
 
-export type HapticStyle = 'light' | 'medium' | 'success' | 'warning' | 'none';
-
-function vibratePattern(pattern: number | number[]): void {
-  if (!isRestVibrateEnabled()) return;
+function vibrate(pattern: number | number[]): void {
   try {
+    if (!isRestVibrateEnabled()) return;
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(pattern);
     }
   } catch {
-    // 忽略不支持震动的设备或浏览器环境
+    // 忽略不支持震动的环境
   }
 }
-
-/** 极轻点按反馈：普通按钮、导航切换、±15s、添加组 */
-export function hapticLight(): void {
-  vibratePattern(12);
-}
-
-/** 中等反馈：切换组类型 (N/W/D/F)、开始训练 */
-export function hapticMedium(): void {
-  vibratePattern(24);
-}
-
-/** 成功确认双段反馈：勾选完成一组、完成并归档训练 */
-export function hapticSuccess(): void {
-  vibratePattern([18, 40, 32]);
-}
-
-/** 警告/删除反馈：放弃训练、移除动作 */
-export function hapticWarning(): void {
-  vibratePattern([30, 35, 30]);
-}
-
-export function triggerHaptic(style: HapticStyle): void {
-  switch (style) {
-    case 'light':
-      hapticLight();
-      break;
-    case 'medium':
-      hapticMedium();
-      break;
-    case 'success':
-      hapticSuccess();
-      break;
-    case 'warning':
-      hapticWarning();
-      break;
-    case 'none':
-    default:
-      break;
-  }
-}
-
-let globalHapticsInitialized = false;
 
 /**
- * 全局注册按键触感反馈：
- * - 所有未显式标注 data-haptic 的 <button> 在点击时自动获得 12ms 轻震动
- * - 可通过 data-haptic="medium|success|warning|none" 覆盖单个按钮的反馈档位
+ * 触感反馈工具（基于 Android WebView Vibration API）
+ * - light: 极轻点按感（切换标签、加减 15s、切换组类型）
+ * - medium: 中等确认感（开始训练、新建模板）
+ * - success: 轻快双震（勾选完成一组、保存训练、记录体重）
+ * - warning: 警示短震（删除动作、跳过休息、放弃训练）
  */
-export function initGlobalButtonHaptics(): void {
-  if (globalHapticsInitialized || typeof document === 'undefined') return;
-  globalHapticsInitialized = true;
-
-  document.addEventListener(
-    'click',
-    (event) => {
-      const target = event.target as HTMLElement | null;
-      const button = target?.closest('button');
-      if (!button || button.disabled) return;
-
-      const customStyle = (button.getAttribute('data-haptic') as HapticStyle | null) ?? 'light';
-      triggerHaptic(customStyle);
-    },
-    { passive: true }
-  );
-}
+export const haptics = {
+  light: () => vibrate(12),
+  medium: () => vibrate(24),
+  success: () => vibrate([18, 45, 32]),
+  warning: () => vibrate([20, 40, 20])
+};

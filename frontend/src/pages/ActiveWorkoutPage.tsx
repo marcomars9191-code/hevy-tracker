@@ -21,7 +21,7 @@ import { workoutApi } from '../api/client';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { unlockRestAudio } from '../utils/restAlert';
-import { hapticLight, hapticSuccess } from '../utils/haptics';
+import { haptics } from '../utils/haptics';
 
 interface ActiveExerciseBlock {
   exercise: Exercise;
@@ -101,6 +101,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   }, [routine]);
 
   const handleAddExercise = async (exercise: Exercise) => {
+    haptics.medium();
     setShowPicker(false);
     let prevSets: WorkoutSetItem[] = [];
     try {
@@ -168,10 +169,10 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     const targetBlock = blocks[blockIdx];
     const targetSet = targetBlock?.sets[setIdx];
     if (patch.completed === true && targetSet && !targetSet.completed) {
-      hapticSuccess();
+      haptics.success();
       startRestTimer(targetBlock.restSeconds);
     } else if (patch.completed === false && targetSet && targetSet.completed) {
-      hapticLight();
+      haptics.light();
     }
 
     setBlocks((prev) =>
@@ -187,12 +188,14 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const cycleSetType = (blockIdx: number, setIdx: number, current: SetType) => {
+    haptics.light();
     const nextType =
       SET_TYPES_CYCLE[(SET_TYPES_CYCLE.indexOf(current) + 1) % SET_TYPES_CYCLE.length];
     updateSet(blockIdx, setIdx, { setType: nextType });
   };
 
   const addSetToBlock = (blockIdx: number) => {
+    haptics.light();
     setBlocks((prev) =>
       prev.map((b, idx) => {
         if (idx !== blockIdx) return b;
@@ -218,6 +221,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const removeBlock = (blockIdx: number) => {
+    haptics.warning();
     setBlocks((prev) => prev.filter((_, idx) => idx !== blockIdx));
   };
 
@@ -229,9 +233,11 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
 
   const handleFinishWorkout = async () => {
     if (completedSets.length === 0) {
+      haptics.warning();
       alert('请至少勾选完成 1 组训练后再结束！');
       return;
     }
+    haptics.success();
     setSubmitting(true);
     try {
       const payloadSets = blocks.flatMap((b) =>
@@ -255,7 +261,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         notes,
         sets: payloadSets
       });
-      hapticSuccess();
       onFinish(saved);
     } catch (err) {
       console.error(err);
@@ -277,8 +282,10 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       <div className="sticky top-0 z-30 border-b border-slate-800 bg-[#0B0E14]/95 px-3 py-2.5 backdrop-blur">
         <div className="flex items-center justify-between gap-2">
           <button
-            data-haptic="warning"
-            onClick={onCancel}
+            onClick={() => {
+              haptics.warning();
+              onCancel();
+            }}
             className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-500/10"
           >
             <XCircle className="h-4 w-4 shrink-0" /> 放弃
@@ -295,7 +302,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             </span>
           </div>
           <button
-            data-haptic="medium"
             disabled={submitting}
             onClick={handleFinishWorkout}
             className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50"
@@ -341,7 +347,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                 )}
               </div>
               <button
-                data-haptic="warning"
                 onClick={() => removeBlock(bIdx)}
                 className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
                 title="移除动作"
@@ -368,13 +373,14 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                   <div
                     key={sIdx}
                     className={`grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 rounded-xl px-1 py-1.5 transition-colors duration-200 ${
-                      s.completed ? 'animate-row-flash bg-emerald-500/15' : 'bg-[#0B0E14]/60'
+                      s.completed
+                        ? 'bg-emerald-500/15 ring-1 ring-emerald-500/25'
+                        : 'bg-[#0B0E14]/60'
                     }`}
                   >
                     <div className="flex justify-center">
                       <button
                         type="button"
-                        data-haptic="medium"
                         onClick={() => cycleSetType(bIdx, sIdx, s.setType)}
                         title={`点击切换组类型（当前：${badge.label}）`}
                         className={`flex h-7 w-7 items-center justify-center rounded-md border text-xs font-bold ${badge.color}`}
@@ -424,11 +430,10 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                     <div className="flex justify-center">
                       <button
                         type="button"
-                        data-haptic="none"
                         onClick={() => updateSet(bIdx, sIdx, { completed: !s.completed })}
                         className={`flex h-8 w-9 items-center justify-center rounded-lg ${
                           s.completed
-                            ? 'animate-check-pop bg-emerald-500 text-slate-950 shadow'
+                            ? 'animate-check-pop bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
                             : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
                         }`}
                       >
@@ -452,7 +457,10 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
 
         <button
           type="button"
-          onClick={() => setShowPicker(true)}
+          onClick={() => {
+            haptics.light();
+            setShowPicker(true);
+          }}
           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600/15 py-3.5 text-sm font-semibold text-blue-400 ring-1 ring-blue-500/30 hover:bg-blue-600/25"
         >
           <Plus className="h-4 w-4" /> 添加训练动作
@@ -474,7 +482,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
 
       {/* 休息结束瞬时视觉提醒条 */}
       {restFinishedBanner && (
-        <div className="fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
+        <div className="animate-slide-up fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/50 bg-emerald-600/95 px-4 py-3 text-sm font-bold text-white shadow-2xl backdrop-blur">
             <BellRing className="h-4 w-4 animate-bounce" />
             <span>组间休息结束，准备开始下一组！</span>

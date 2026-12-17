@@ -20,6 +20,7 @@ import { ExercisesPage } from './pages/ExercisesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { UpdatePromptModal } from './components/UpdatePromptModal';
 import { ServerSettingsModal } from './components/ServerSettingsModal';
+import { haptics } from './utils/haptics';
 
 type Tab = 'workout' | 'exercises' | 'stats';
 
@@ -99,6 +100,13 @@ export default function App() {
     setTab('stats');
   };
 
+  const switchTab = (next: Tab) => {
+    if (tab !== next) {
+      haptics.light();
+      setTab(next);
+    }
+  };
+
   if (activeMode) {
     return (
       <ActiveWorkoutPage
@@ -134,7 +142,10 @@ export default function App() {
             </span>
           </div>
           <button
-            onClick={() => setShowSettings(true)}
+            onClick={() => {
+              haptics.light();
+              setShowSettings(true);
+            }}
             className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#131822] px-2.5 py-1 text-xs text-slate-300 hover:border-slate-700 hover:text-white"
           >
             <Settings className="h-3.5 w-3.5 text-blue-400" />
@@ -145,7 +156,7 @@ export default function App() {
 
       {/* 刚完成训练时的 PR 祝贺横幅 */}
       {justCompletedSession && (
-        <div className="mx-auto max-w-2xl px-4 pt-4">
+        <div className="animate-slide-up mx-auto max-w-2xl px-4 pt-4">
           <div className="flex items-center justify-between rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
             <div className="flex items-center gap-2.5">
               <Award className="h-5 w-5 text-amber-400" />
@@ -160,7 +171,10 @@ export default function App() {
               </div>
             </div>
             <button
-              onClick={() => setJustCompletedSession(null)}
+              onClick={() => {
+                haptics.light();
+                setJustCompletedSession(null);
+              }}
               className="text-xs text-slate-400 hover:text-white"
             >
               关闭
@@ -193,32 +207,38 @@ export default function App() {
 
       {/* 底部导航栏（模仿 Hevy 经典三栏布局） */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-[#131822]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-around py-2">
+        <div className="mx-auto flex max-w-2xl items-center justify-around py-1.5">
           <button
-            onClick={() => setTab('workout')}
-            className={`flex flex-col items-center gap-1 px-4 py-1 text-xs font-medium ${
-              tab === 'workout' ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'
+            onClick={() => switchTab('workout')}
+            className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
+              tab === 'workout'
+                ? 'bg-blue-500/10 text-blue-400'
+                : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Dumbbell className="h-5 w-5" />
+            <Dumbbell className={`h-5 w-5 transition-transform ${tab === 'workout' ? 'scale-110' : ''}`} />
             <span>训练计划</span>
           </button>
           <button
-            onClick={() => setTab('exercises')}
-            className={`flex flex-col items-center gap-1 px-4 py-1 text-xs font-medium ${
-              tab === 'exercises' ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'
+            onClick={() => switchTab('exercises')}
+            className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
+              tab === 'exercises'
+                ? 'bg-blue-500/10 text-blue-400'
+                : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <LayoutList className="h-5 w-5" />
+            <LayoutList className={`h-5 w-5 transition-transform ${tab === 'exercises' ? 'scale-110' : ''}`} />
             <span>动作库</span>
           </button>
           <button
-            onClick={() => setTab('stats')}
-            className={`flex flex-col items-center gap-1 px-4 py-1 text-xs font-medium ${
-              tab === 'stats' ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'
+            onClick={() => switchTab('stats')}
+            className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
+              tab === 'stats'
+                ? 'bg-blue-500/10 text-blue-400'
+                : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <BarChart3 className="h-5 w-5" />
+            <BarChart3 className={`h-5 w-5 transition-transform ${tab === 'stats' ? 'scale-110' : ''}`} />
             <span>数据统计</span>
           </button>
         </div>

@@ -8,6 +8,7 @@ import {
   triggerRestCompleteAlert,
   unlockRestAudio
 } from '../utils/restAlert';
+import { haptics } from '../utils/haptics';
 
 interface RestTimerBarProps {
   endTimeMs: number | null;
@@ -57,6 +58,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
     const next = !soundOn;
     setSoundOn(next);
     setRestSoundEnabled(next);
+    haptics.light();
     if (next) {
       unlockRestAudio();
     }
@@ -67,7 +69,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
     setVibrateOn(next);
     setRestVibrateEnabled(next);
     if (next && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(40);
+      navigator.vibrate(35);
     }
   };
 
@@ -78,7 +80,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
   const pct = Math.min(100, Math.max(0, (secondsLeft / Math.max(1, totalSeconds)) * 100));
 
   return (
-    <div className="fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
+    <div className="animate-slide-up fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
       <div className="overflow-hidden rounded-2xl border border-blue-500/40 bg-[#131822]/95 shadow-2xl backdrop-blur">
         <div className="h-1 w-full bg-slate-800">
           <div
@@ -121,21 +123,30 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => onAdjust(-15)}
+              onClick={() => {
+                haptics.light();
+                onAdjust(-15);
+              }}
               className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
               <Minus className="h-3 w-3" /> 15s
             </button>
             <button
               type="button"
-              onClick={() => onAdjust(15)}
+              onClick={() => {
+                haptics.light();
+                onAdjust(15);
+              }}
               className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
               <Plus className="h-3 w-3" /> 15s
             </button>
             <button
               type="button"
-              onClick={onSkip}
+              onClick={() => {
+                haptics.warning();
+                onSkip();
+              }}
               className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
             >
               <span>跳过</span>

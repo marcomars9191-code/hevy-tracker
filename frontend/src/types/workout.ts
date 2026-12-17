@@ -104,8 +104,24 @@ export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
 };
 
 export const SET_TYPE_BADGE: Record<SetType, { short: string; label: string; color: string }> = {
-  WARMUP: { short: 'W', label: '热身组', color: 'text-amber-700 bg-amber-50 border-amber-200' },
-  NORMAL: { short: 'N', label: '正式组', color: 'text-slate-700 bg-slate-100 border-slate-300' },
-  DROP: { short: 'D', label: '递减组', color: 'text-purple-700 bg-purple-50 border-purple-200' },
-  FAILURE: { short: 'F', label: '力竭组', color: 'text-rose-700 bg-rose-50 border-rose-200' }
+  WARMUP: {
+    short: 'W',
+    label: '热身组',
+    color: 'text-amber-700 bg-amber-100 border-amber-200 dark:text-amber-400 dark:bg-amber-500/15 dark:border-amber-500/30'
+  },
+  NORMAL: {
+    short: 'N',
+    label: '正式组',
+    color: 'text-slate-700 bg-slate-100 border-slate-200 dark:text-slate-200 dark:bg-slate-700/60 dark:border-slate-600'
+  },
+  DROP: {
+    short: 'D',
+    label: '递减组',
+    color: 'text-purple-700 bg-purple-100 border-purple-200 dark:text-purple-400 dark:bg-purple-500/15 dark:border-purple-500/30'
+  },
+  FAILURE: {
+    short: 'F',
+    label: '力竭组',
+    color: 'text-rose-700 bg-rose-100 border-rose-200 dark:text-rose-400 dark:bg-rose-500/15 dark:border-rose-500/30'
+  }
 };

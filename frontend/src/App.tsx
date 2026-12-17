@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Dumbbell, LayoutList, BarChart3, Award, Settings, RotateCcw } from 'lucide-react';
+import { Dumbbell, LayoutList, BarChart3, Award, Settings, RotateCcw, Sun, Moon } from 'lucide-react';
 import {
   BodyMetric,
   Exercise,
@@ -26,6 +26,7 @@ import {
   clearWorkoutDraft,
   loadWorkoutDraft
 } from './storage/workoutDraft';
+import { useTheme } from './context/ThemeContext';
 import { haptics } from './utils/haptics';
 
 type Tab = 'workout' | 'exercises' | 'stats';
@@ -50,6 +51,8 @@ function computeSummaryFromDraft(draft: ActiveWorkoutDraft): ActiveWorkoutSummar
 }
 
 export default function App() {
+  const { isDark, toggleTheme } = useTheme();
+
   // 启动时自动检查是否有因杀后台遗留的未完成训练草稿
   const [initialDraft, setInitialDraft] = useState<ActiveWorkoutDraft | null>(() =>
     loadWorkoutDraft()
@@ -213,19 +216,19 @@ export default function App() {
   const showMinimizedPill = activeMode && isWorkoutMinimized;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-[#0B0E14] dark:text-slate-100">
       {/* 杀后台自动恢复草稿的浮动轻提示 */}
       {restoredNotice && (
         <div className="animate-slide-up fixed left-0 right-0 top-14 z-50 mx-auto max-w-md px-4">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white/95 px-3.5 py-2.5 text-xs text-emerald-800 shadow-lg shadow-slate-900/10 backdrop-blur">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white/95 px-3.5 py-2.5 text-xs text-emerald-700 shadow-lg backdrop-blur dark:border-emerald-500/40 dark:bg-[#131822]/95 dark:text-emerald-200 dark:shadow-2xl">
             <span className="flex items-center gap-2 font-medium">
-              <RotateCcw className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <RotateCcw className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               已自动恢复上次未完成的训练进度
             </span>
             <button
               type="button"
               onClick={() => setRestoredNotice(false)}
-              className="shrink-0 text-[11px] text-slate-500 hover:text-slate-800"
+              className="shrink-0 text-[11px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
             >
               知道了
             </button>
@@ -233,48 +236,66 @@ export default function App() {
         </div>
       )}
 
-      {/* 顶部轻量应用栏：品牌 + 当前存储模式 / 检查更新入口 */}
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-extrabold tracking-tight text-slate-900">Hevy Tracker</span>
-            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+      {/* 顶部轻量应用栏：品牌 + 主题切换 + 运行模式 / 检查更新入口 */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800/80 dark:bg-[#0B0E14]/90">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <span className="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Hevy Tracker
+            </span>
+            <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
               v{APP_VERSION_NAME}
             </span>
             <span
-              className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
+              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
                 storageMode === 'LOCAL'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-blue-50 text-blue-700'
+                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-0'
+                  : 'bg-blue-50 text-blue-700 ring-1 ring-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-0'
               }`}
             >
               {storageMode === 'LOCAL' ? '本地离线' : '云端模式'}
             </span>
           </div>
-          <button
-            onClick={() => {
-              haptics.light();
-              setShowSettings(true);
-            }}
-            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
-          >
-            <Settings className="h-3.5 w-3.5 text-blue-600" />
-            <span>模式 / 更新</span>
-          </button>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                toggleTheme();
+              }}
+              title={isDark ? '切换为浅色主题' : '切换为深色主题'}
+              aria-label={isDark ? '切换为浅色主题' : '切换为深色主题'}
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-[#131822] dark:text-amber-400 dark:hover:border-slate-700"
+            >
+              {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5 text-slate-600" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                setShowSettings(true);
+              }}
+              className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-[#131822] dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white"
+            >
+              <Settings className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <span>模式 / 更新</span>
+            </button>
+          </div>
         </div>
       </header>
 
       {/* 刚完成训练时的 PR 祝贺横幅 */}
       {justCompletedSession && (
         <div className="animate-slide-up mx-auto max-w-2xl px-4 pt-4">
-          <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm">
+          <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/40 dark:bg-amber-500/10">
             <div className="flex items-center gap-2.5">
-              <Award className="h-5 w-5 text-amber-500" />
+              <Award className="h-5 w-5 text-amber-500 dark:text-amber-400" />
               <div className="text-xs">
-                <div className="font-bold text-amber-900">
+                <div className="font-bold text-amber-800 dark:text-amber-300">
                   训练已归档：{justCompletedSession.name}
                 </div>
-                <div className="text-amber-700">
+                <div className="text-amber-700/90 dark:text-slate-300">
                   总容量 {justCompletedSession.totalVolume} kg · 达成{' '}
                   {justCompletedSession.sets.filter((s) => s.isPr).length} 项新 PR！
                 </div>
@@ -285,7 +306,7 @@ export default function App() {
                 haptics.light();
                 setJustCompletedSession(null);
               }}
-              className="text-xs text-amber-700 hover:text-amber-900"
+              className="text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
             >
               关闭
             </button>
@@ -342,14 +363,14 @@ export default function App() {
       )}
 
       {/* 底部导航栏（模仿 Hevy 经典三栏布局） */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-[#131822]/95">
         <div className="mx-auto flex max-w-2xl items-center justify-around py-1.5">
           <button
             onClick={() => switchTab('workout')}
             className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
               tab === 'workout'
-                ? 'bg-blue-50 text-blue-600'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             <Dumbbell className={`h-5 w-5 transition-transform ${tab === 'workout' ? 'scale-110' : ''}`} />
@@ -359,8 +380,8 @@ export default function App() {
             onClick={() => switchTab('exercises')}
             className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
               tab === 'exercises'
-                ? 'bg-blue-50 text-blue-600'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             <LayoutList className={`h-5 w-5 transition-transform ${tab === 'exercises' ? 'scale-110' : ''}`} />
@@ -370,8 +391,8 @@ export default function App() {
             onClick={() => switchTab('stats')}
             className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
               tab === 'stats'
-                ? 'bg-blue-50 text-blue-600'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             <BarChart3 className={`h-5 w-5 transition-transform ${tab === 'stats' ? 'scale-110' : ''}`} />

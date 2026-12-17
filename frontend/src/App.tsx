@@ -225,7 +225,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRestoredNotice(false)}
-              className="shrink-0 text-[11px] text-slate-500 hover:text-slate-800"
+              className="shrink-0 text-[11px] text-slate-500 hover:text-slate-900"
             >
               知道了
             </button>
@@ -234,7 +234,7 @@ export default function App() {
       )}
 
       {/* 顶部轻量应用栏：品牌 + 当前存储模式 / 检查更新入口 */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-2.5">
           <div className="flex items-center gap-2">
             <span className="text-sm font-extrabold tracking-tight text-slate-900">Hevy Tracker</span>
@@ -256,7 +256,7 @@ export default function App() {
               haptics.light();
               setShowSettings(true);
             }}
-            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50"
           >
             <Settings className="h-3.5 w-3.5 text-blue-600" />
             <span>模式 / 更新</span>
@@ -267,14 +267,14 @@ export default function App() {
       {/* 刚完成训练时的 PR 祝贺横幅 */}
       {justCompletedSession && (
         <div className="animate-slide-up mx-auto max-w-2xl px-4 pt-4">
-          <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm">
             <div className="flex items-center gap-2.5">
               <Award className="h-5 w-5 text-amber-500" />
               <div className="text-xs">
                 <div className="font-bold text-amber-800">
                   训练已归档：{justCompletedSession.name}
                 </div>
-                <div className="text-amber-700/90">
+                <div className="text-amber-700">
                   总容量 {justCompletedSession.totalVolume} kg · 达成{' '}
                   {justCompletedSession.sets.filter((s) => s.isPr).length} 项新 PR！
                 </div>
@@ -285,7 +285,7 @@ export default function App() {
                 haptics.light();
                 setJustCompletedSession(null);
               }}
-              className="text-xs text-slate-500 hover:text-slate-800"
+              className="text-xs font-medium text-amber-700 hover:text-amber-900"
             >
               关闭
             </button>

@@ -113,7 +113,7 @@ export const RoutinesPage: React.FC<RoutinesPageProps> = ({
                 key={`${item.exercise.id}-${idx}`}
                 className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
               >
-                <span className="font-medium text-slate-900">{item.exercise.name}</span>
+                <span className="font-medium text-slate-800">{item.exercise.name}</span>
                 <div className="flex items-center gap-2">
                   <label className="text-slate-500">
                     组数
@@ -192,7 +192,7 @@ export const RoutinesPage: React.FC<RoutinesPageProps> = ({
               </button>
             </div>
 
-            <div className="mt-3 space-y-1">
+            <div className="mt-3 space-y-1.5">
               {rt.exercises.map((re) => (
                 <div
                   key={re.id}

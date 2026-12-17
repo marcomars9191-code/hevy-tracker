@@ -6,6 +6,8 @@ html,
 body {
   overflow-x: hidden;
   max-width: 100%;
+  background-color: #f8fafc;
+  color: #0f172a;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -25,14 +27,14 @@ button:not(:disabled) {
 
 button:not(:disabled):active {
   transform: scale(0.95);
-  filter: brightness(1.08);
+  filter: brightness(0.96);
 }
 
 /* 勾选完成组的弹性缩放 + 翡翠绿扩散光环 */
 @keyframes check-pop {
   0% {
     transform: scale(0.78);
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
   }
   55% {
     transform: scale(1.18);

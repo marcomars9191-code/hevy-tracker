@@ -25,7 +25,7 @@ const STATUS_META: Record<
   LOW: {
     badge: '容量偏低',
     text: 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-500/15 dark:border-amber-500/30',
-    barColor: 'bg-amber-500 dark:bg-amber-400'
+    barColor: 'bg-amber-400'
   },
   MAINTENANCE: {
     badge: '维持/起步',
@@ -74,27 +74,29 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
 
         <div className="flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] dark:border-slate-700 dark:bg-[#0B0E14]">
           <button
+            type="button"
             onClick={() => {
               haptics.light();
               setDays(7);
             }}
             className={`rounded-md px-2.5 py-1 font-medium transition ${
               days === 7
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-white text-blue-600 shadow-sm dark:bg-blue-600 dark:text-white'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             近 7 天
           </button>
           <button
+            type="button"
             onClick={() => {
               haptics.light();
               setDays(28);
             }}
             className={`rounded-md px-2.5 py-1 font-medium transition ${
               days === 28
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-white text-blue-600 shadow-sm dark:bg-blue-600 dark:text-white'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             28天周均
@@ -124,16 +126,15 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
                       backgroundColor: '#0B0E14',
                       borderColor: '#334155',
                       borderRadius: 12,
-                      color: '#F1F5F9',
+                      color: '#F8FAFC',
                       fontSize: 12
                     }
                   : {
                       backgroundColor: '#FFFFFF',
-                      borderColor: '#E2E8F0',
+                      borderColor: '#CBD5E1',
                       borderRadius: 12,
                       color: '#0F172A',
-                      fontSize: 12,
-                      boxShadow: '0 10px 15px -3px rgba(15, 23, 42, 0.08)'
+                      fontSize: 12
                     }
               }
               formatter={(value: number) => [`${value} 组/周`, '周均有效组']}
@@ -144,7 +145,7 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
               stroke={isDark ? '#38BDF8' : '#2563EB'}
               strokeWidth={2}
               fill={isDark ? '#2563EB' : '#3B82F6'}
-              fillOpacity={isDark ? 0.45 : 0.3}
+              fillOpacity={isDark ? 0.45 : 0.28}
             />
           </RadarChart>
         </ResponsiveContainer>
@@ -160,7 +161,7 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
           }`}
         >
           {hasHighFatigue ? (
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" />
           ) : data.totalWorkingSets >= 30 ? (
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           ) : (

@@ -24,11 +24,20 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
   });
 
   return (
-    <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4 dark:bg-black/75">
-      <div className="animate-slide-up flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl dark:border-slate-800 dark:bg-[#131822]">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          haptics.light();
+          onClose();
+        }
+      }}
+      className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-[2px] dark:bg-black/75 sm:items-center sm:p-4"
+    >
+      <div className="animate-slide-up flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#131822] sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">选择训练动作</h3>
           <button
+            type="button"
             onClick={() => {
               haptics.light();
               onClose();
@@ -47,21 +56,22 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="搜索动作名称（如：卧推、划船、深蹲）..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:placeholder-slate-500 dark:focus:bg-[#0B0E14]"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:placeholder-slate-500"
             />
           </div>
           <div className="flex gap-1.5 overflow-x-auto pb-1">
             {(Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[]).map((g) => (
               <button
                 key={g}
+                type="button"
                 onClick={() => {
                   haptics.light();
                   setGroup(g);
                 }}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${
                   group === g
-                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
-                    : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-transparent dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700'
+                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700'
                 }`}
               >
                 {MUSCLE_GROUP_LABELS[g]}
@@ -74,6 +84,7 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
           {filtered.map((ex) => (
             <button
               key={ex.id}
+              type="button"
               onClick={() => {
                 haptics.medium();
                 onSelect(ex);

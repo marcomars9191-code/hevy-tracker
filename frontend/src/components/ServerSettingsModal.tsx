@@ -6,8 +6,6 @@ import {
   AlertCircle,
   RefreshCw,
   RotateCcw,
-  Sun,
-  Moon,
   X
 } from 'lucide-react';
 import {
@@ -24,7 +22,6 @@ import {
   workoutApi
 } from '../api/client';
 import { APP_VERSION_CODE, APP_VERSION_NAME } from '../config/appVersion';
-import { useTheme } from '../context/ThemeContext';
 import { haptics } from '../utils/haptics';
 
 interface ServerSettingsModalProps {
@@ -38,7 +35,6 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
   onSaved,
   onManualCheckUpdate
 }) => {
-  const { theme, setTheme } = useTheme();
   const [mode, setMode] = useState<StorageMode>(getStorageMode());
   const [urlInput, setUrlInput] = useState(getApiBaseUrl());
   const [updateUrlInput, setUpdateUrlInput] = useState(getUpdateFeedUrl());
@@ -103,7 +99,15 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
   };
 
   return (
-    <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm dark:bg-black/75">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          haptics.light();
+          onClose();
+        }
+      }}
+      className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm dark:bg-black/75"
+    >
       <div className="animate-modal-pop max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#131822]">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
@@ -112,9 +116,10 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
             ) : (
               <Server className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             )}
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">外观、模式与版本更新</h3>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">运行模式与版本更新</h3>
           </div>
           <button
+            type="button"
             onClick={() => {
               haptics.light();
               onClose();
@@ -126,41 +131,6 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
         </div>
 
         <div className="space-y-4 p-4">
-          {/* 界面主题切换 */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">界面主题</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.light();
-                  setTheme('light');
-                }}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition ${
-                  theme === 'light'
-                    ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-slate-800 dark:bg-[#0B0E14] dark:text-slate-400 dark:hover:border-slate-700'
-                }`}
-              >
-                <Sun className="h-3.5 w-3.5 text-amber-500" /> 浅色白底
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.light();
-                  setTheme('dark');
-                }}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition ${
-                  theme === 'dark'
-                    ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-slate-800 dark:bg-[#0B0E14] dark:text-slate-400 dark:hover:border-slate-700'
-                }`}
-              >
-                <Moon className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" /> 深色暗黑
-              </button>
-            </div>
-          </div>
-
           {/* 模式切换 */}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-700 dark:text-slate-300">数据存储模式</label>
@@ -253,7 +223,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
                   placeholder="例如：http://47.xxx.xxx.xxx:3000/api"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:focus:bg-[#0B0E14]"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white"
                 />
               </div>
 
@@ -268,7 +238,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
                   {testResult.ok ? (
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   ) : (
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" />
                   )}
                   <span>{testResult.msg}</span>
                 </div>
@@ -288,20 +258,23 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
           <button
             type="button"
             onClick={handleSave}
-            className="w-full rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 dark:hover:bg-blue-500"
+            className="w-full rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"
           >
             保存设置并刷新数据
           </button>
 
           <div className="flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
             <div className="text-xs text-slate-500 dark:text-slate-400">
-              当前版本：<span className="font-mono text-slate-800 dark:text-slate-200">v{APP_VERSION_NAME} ({APP_VERSION_CODE})</span>
+              当前版本：
+              <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
+                v{APP_VERSION_NAME} ({APP_VERSION_CODE})
+              </span>
             </div>
             <button
               type="button"
               disabled={checkingUpdate}
               onClick={handleCheckUpdate}
-              className="flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50 dark:border-transparent dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700"
+              className="flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-100 disabled:opacity-50 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
               检查更新

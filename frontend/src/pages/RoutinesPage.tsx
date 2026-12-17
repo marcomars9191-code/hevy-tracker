@@ -196,6 +196,30 @@ export const RoutinesPage: React.FC<RoutinesPageProps> = ({
       )}
 
       <div className="space-y-3">
+        {routines.length === 0 && !creating && (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 px-4 py-10 text-center dark:border-slate-700 dark:bg-[#131822]/60">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+              <Dumbbell className="h-5 w-5" />
+            </div>
+            <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+              暂无训练计划模板
+            </div>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              点击下方创建你的专属分化模板，或直接点右上角「空白训练」开练
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                setCreating(true);
+              }}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"
+            >
+              <Plus className="h-3.5 w-3.5" /> 新建第一个模板
+            </button>
+          </div>
+        )}
+
         {routines.map((rt) => (
           <div
             key={rt.id}

@@ -7,6 +7,7 @@ import {
   Vibrate,
   RefreshCw,
   RotateCcw,
+  Trash2,
   CheckCircle2,
   AlertCircle,
   X
@@ -86,6 +87,22 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
       return;
     }
     workoutApi.clearLocalRecords();
+    clearWorkoutDraft();
+    onDataCleared?.();
+    onSaved();
+    onClose();
+  };
+
+  const handleResetAll = () => {
+    haptics.warning();
+    if (
+      !window.confirm(
+        '确认全部重置？这会清空所有训练记录、体重、草稿、全部训练模板以及自定义动作，恢复为 16 个内置动作、0 模板、0 记录的初始状态。'
+      )
+    ) {
+      return;
+    }
+    workoutApi.resetLocalData();
     clearWorkoutDraft();
     onDataCleared?.();
     onSaved();
@@ -233,18 +250,27 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
             )}
           </div>
 
-          {/* 数据清理 */}
-          <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-            <span className="text-[11px] text-slate-400 dark:text-slate-500">
-              清空训练记录与体重，保留动作库和模板
-            </span>
-            <button
-              type="button"
-              onClick={handleClearRecords}
-              className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
-            >
-              <RotateCcw className="h-3 w-3" /> 清空数据
-            </button>
+          {/* 数据清理与重置 */}
+          <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <div className="text-[11px] text-slate-400 dark:text-slate-500">
+              清空前建议先到「数据统计」导出 JSON 备份；全部重置会清空模板和自定义动作
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleClearRecords}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> 清空记录
+              </button>
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 py-2 text-xs font-medium text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> 全部重置
+              </button>
+            </div>
           </div>
         </div>
       </div>

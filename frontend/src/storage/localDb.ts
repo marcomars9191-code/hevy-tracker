@@ -88,8 +88,8 @@ function normalizeSetType(val?: string): SetType {
 }
 
 /**
- * 首次启动默认初始化 16 个内置动作与 2 套推拉模板；
- * 训练记录（sessions）与体重记录（bodyMetrics）保持空白，不写入模拟数据。
+ * 首次启动仅初始化 16 个内置动作；
+ * 训练模板（routines）、训练记录（sessions）与体重记录（bodyMetrics）均保持空白。
  */
 function buildSeedState(): LocalDbState {
   const state: LocalDbState = {
@@ -126,65 +126,26 @@ function buildSeedState(): LocalDbState {
     return ex;
   };
 
-  const benchPress = addEx('杠铃平板卧推', 'CHEST', 'BARBELL', '肩胛骨后缩下沉，控制离心');
-  const inclineDbPress = addEx('上斜哑铃卧推', 'CHEST', 'DUMBBELL', '30度上斜凳，侧重上胸');
+  addEx('杠铃平板卧推', 'CHEST', 'BARBELL', '肩胛骨后缩下沉，控制离心');
+  addEx('上斜哑铃卧推', 'CHEST', 'DUMBBELL', '30度上斜凳，侧重上胸');
   addEx('龙门架绳索夹胸', 'CHEST', 'CABLE', '顶峰收缩1秒');
 
-  const chestSupportedRow = addEx(
-    '上斜凳胸部支撑划船',
-    'BACK',
-    'DUMBBELL',
-    '减少下背代偿，专注中下斜方与背阔'
-  );
-  const seatedCableRow = addEx('坐姿绳索划船', 'BACK', 'CABLE', '保持胸椎挺直，肘部贴近躯干');
-  const singleArmPulldown = addEx(
-    '单臂高位下拉',
-    'BACK',
-    'CABLE',
-    '改善左右两侧肩胛活动度不对称'
-  );
+  addEx('上斜凳胸部支撑划船', 'BACK', 'DUMBBELL', '减少下背代偿，专注中下斜方与背阔');
+  addEx('坐姿绳索划船', 'BACK', 'CABLE', '保持胸椎挺直，肘部贴近躯干');
+  addEx('单臂高位下拉', 'BACK', 'CABLE', '改善左右两侧肩胛活动度不对称');
   addEx('引体向上', 'BACK', 'BODYWEIGHT');
 
   addEx('站姿杠铃推举', 'SHOULDERS', 'BARBELL');
-  const lateralRaise = addEx('哑铃侧平举', 'SHOULDERS', 'DUMBBELL', '微屈肘，肩胛平面抬起');
-  const facePull = addEx('绳索面拉', 'SHOULDERS', 'CABLE', '强化三角肌后束与肩袖肌群');
+  addEx('哑铃侧平举', 'SHOULDERS', 'DUMBBELL', '微屈肘，肩胛平面抬起');
+  addEx('绳索面拉', 'SHOULDERS', 'CABLE', '强化三角肌后束与肩袖肌群');
 
   addEx('杠铃深蹲', 'LEGS', 'BARBELL');
   addEx('罗马尼亚硬拉 (RDL)', 'LEGS', 'BARBELL');
   addEx('坐姿腿屈伸', 'LEGS', 'MACHINE');
 
   addEx('杠铃弯举', 'ARMS', 'BARBELL');
-  const tricepPushdown = addEx('绳索下压', 'ARMS', 'CABLE');
+  addEx('绳索下压', 'ARMS', 'CABLE');
   addEx('悬垂举腿', 'CORE', 'BODYWEIGHT');
-
-  const now = new Date();
-  const pullRoutine: WorkoutRoutine = {
-    id: state.nextIds.routine++,
-    name: '拉日 · 背部与后束强化 (Pull)',
-    description: '胸部支撑划船 + 单臂下拉纠正两侧发力均衡',
-    createdAt: toIsoLocal(new Date(now.getTime() - 2 * 86400000)),
-    exercises: [
-      { id: state.nextIds.routineExercise++, exercise: chestSupportedRow, orderIndex: 0, targetSets: 4, targetReps: '8-12', restSeconds: 90 },
-      { id: state.nextIds.routineExercise++, exercise: singleArmPulldown, orderIndex: 1, targetSets: 3, targetReps: '10-12', restSeconds: 75 },
-      { id: state.nextIds.routineExercise++, exercise: seatedCableRow, orderIndex: 2, targetSets: 3, targetReps: '10-12', restSeconds: 90 },
-      { id: state.nextIds.routineExercise++, exercise: facePull, orderIndex: 3, targetSets: 3, targetReps: '12-15', restSeconds: 60 }
-    ]
-  };
-
-  const pushRoutine: WorkoutRoutine = {
-    id: state.nextIds.routine++,
-    name: '推日 · 胸肩三头肌肥大 (Push)',
-    description: '复合推举为主，中等次数容量积累',
-    createdAt: toIsoLocal(new Date(now.getTime() - 86400000)),
-    exercises: [
-      { id: state.nextIds.routineExercise++, exercise: benchPress, orderIndex: 0, targetSets: 4, targetReps: '6-10', restSeconds: 120 },
-      { id: state.nextIds.routineExercise++, exercise: inclineDbPress, orderIndex: 1, targetSets: 3, targetReps: '8-12', restSeconds: 90 },
-      { id: state.nextIds.routineExercise++, exercise: lateralRaise, orderIndex: 2, targetSets: 4, targetReps: '12-15', restSeconds: 60 },
-      { id: state.nextIds.routineExercise++, exercise: tricepPushdown, orderIndex: 3, targetSets: 3, targetReps: '10-12', restSeconds: 60 }
-    ]
-  };
-
-  state.routines.push(pushRoutine, pullRoutine);
 
   return state;
 }
@@ -229,7 +190,7 @@ export const localDb = {
     saveState(state);
   },
 
-  /** 恢复为干净初始状态（16 个内置动作 + 2 套默认模板，0 条训练与体重记录） */
+  /** 恢复为干净初始状态（16 个内置动作，0 套模板、0 条训练与体重记录，清除自定义动作） */
   resetToClean(): void {
     const clean = buildSeedState();
     saveState(clean);
@@ -553,7 +514,7 @@ export const localDb = {
     const weeklyAvgTotalSets = round1(totalWorkingSets / weeks);
     let overallAdvice = '';
     if (totalWorkingSets === 0) {
-      overallAdvice = `近 ${days} 天暂无有效正式组记录，先从推拉模板开始本周第一次训练吧！`;
+      overallAdvice = `近 ${days} 天暂无有效正式组记录，先开启空白训练或新建模板开始本周第一次训练吧！`;
     } else if (highGroups.length > 0) {
       overallAdvice = `${highGroups.join('、')} 周容量偏高，请注意疲劳管理与睡眠恢复，避免过度训练。`;
     } else {

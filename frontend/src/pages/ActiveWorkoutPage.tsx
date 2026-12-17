@@ -7,7 +7,8 @@ import {
   Dumbbell,
   Award,
   XCircle,
-  BellRing
+  BellRing,
+  ChevronDown
 } from 'lucide-react';
 import {
   Exercise,
@@ -20,6 +21,7 @@ import {
 import { workoutApi } from '../api/client';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { RestTimerBar } from '../components/RestTimerBar';
+import { ActiveWorkoutSummary } from '../components/ActiveWorkoutCapsule';
 import { unlockRestAudio } from '../utils/restAlert';
 import { haptics } from '../utils/haptics';
 
@@ -32,6 +34,9 @@ interface ActiveExerciseBlock {
 interface ActiveWorkoutPageProps {
   routine: WorkoutRoutine | null;
   allExercises: Exercise[];
+  isMinimized: boolean;
+  onMinimize: () => void;
+  onStatusChange: (summary: ActiveWorkoutSummary) => void;
   onFinish: (savedSession: WorkoutSession) => void;
   onCancel: () => void;
 }
@@ -41,6 +46,9 @@ const SET_TYPES_CYCLE: SetType[] = ['NORMAL', 'WARMUP', 'DROP', 'FAILURE'];
 export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   routine,
   allExercises,
+  isMinimized,
+  onMinimize,
+  onStatusChange,
   onFinish,
   onCancel
 }) => {
@@ -56,7 +64,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   const [restFinishedBanner, setRestFinishedBanner] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // 训练总计时器
+  // 训练总计时器（收起至胶囊后依然在后台持续计时）
   useEffect(() => {
     const id = window.setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
     return () => window.clearInterval(id);
@@ -100,6 +108,23 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     initFromRoutine();
   }, [routine]);
 
+  const completedSets = blocks.flatMap((b) => b.sets.filter((s) => s.completed));
+  const liveVolume = completedSets.reduce(
+    (sum, s) => sum + (Number(s.weightKg) || 0) * (Number(s.reps) || 0),
+    0
+  );
+
+  // 同步实时摘要给底部悬浮胶囊
+  useEffect(() => {
+    onStatusChange({
+      name: workoutName.trim() || '自由力量训练',
+      elapsedSeconds,
+      completedSetsCount: completedSets.length,
+      liveVolume,
+      restEndTimeMs
+    });
+  }, [workoutName, elapsedSeconds, completedSets.length, liveVolume, restEndTimeMs, onStatusChange]);
+
   const handleAddExercise = async (exercise: Exercise) => {
     haptics.medium();
     setShowPicker(false);
@@ -130,7 +155,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const startRestTimer = useCallback((seconds: number) => {
-    // 在用户点击勾选完成组的同步手势内解锁 Web Audio API，防止移动端静音策略拦截
     unlockRestAudio();
     const duration = Math.max(15, seconds || 90);
     setRestFinishedBanner(false);
@@ -225,11 +249,15 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     setBlocks((prev) => prev.filter((_, idx) => idx !== blockIdx));
   };
 
-  const completedSets = blocks.flatMap((b) => b.sets.filter((s) => s.completed));
-  const liveVolume = completedSets.reduce(
-    (sum, s) => sum + (Number(s.weightKg) || 0) * (Number(s.reps) || 0),
-    0
-  );
+  const handleDiscardClick = () => {
+    haptics.warning();
+    if (completedSets.length > 0) {
+      if (!window.confirm('确认放弃本次训练？当前已勾选的组数将不会保存。')) {
+        return;
+      }
+    }
+    onCancel();
+  };
 
   const handleFinishWorkout = async () => {
     if (completedSets.length === 0) {
@@ -277,36 +305,51 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-36">
-      {/* 顶部实时状态栏 */}
+    <div className={isMinimized ? 'hidden' : 'animate-tab-enter mx-auto max-w-2xl space-y-4 pb-36'}>
+      {/* 顶部实时状态栏：左侧支持一键收起至底部胶囊 */}
       <div className="sticky top-0 z-30 border-b border-slate-800 bg-[#0B0E14]/95 px-3 py-2.5 backdrop-blur">
-        <div className="flex items-center justify-between gap-2">
-          <button
-            onClick={() => {
-              haptics.warning();
-              onCancel();
-            }}
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-500/10"
-          >
-            <XCircle className="h-4 w-4 shrink-0" /> 放弃
-          </button>
-          <div className="flex min-w-0 items-center gap-2.5 text-[11px] sm:gap-4 sm:text-xs">
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                onMinimize();
+              }}
+              title="收起至底部胶囊"
+              aria-label="收起至底部胶囊"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-[#131822] text-slate-200 hover:border-slate-700 hover:text-white"
+            >
+              <ChevronDown className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleDiscardClick}
+              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-500/10"
+            >
+              <XCircle className="h-3.5 w-3.5 shrink-0" /> 放弃
+            </button>
+          </div>
+
+          <div className="flex min-w-0 items-center gap-2 text-[11px] sm:gap-3.5 sm:text-xs">
             <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-slate-300">
               <Clock className="h-3.5 w-3.5 text-blue-400" /> {formatClock(elapsedSeconds)}
             </span>
             <span className="shrink-0 whitespace-nowrap font-semibold text-emerald-400">
-              {liveVolume.toFixed(0)} kg
+              {liveVolume.toFixed(0)}kg
             </span>
             <span className="shrink-0 whitespace-nowrap text-slate-400">
-              {completedSets.length} 组
+              {completedSets.length}组
             </span>
           </div>
+
           <button
+            type="button"
             disabled={submitting}
             onClick={handleFinishWorkout}
             className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50"
           >
-            {submitting ? '保存中...' : '完成训练'}
+            {submitting ? '保存中...' : '完成'}
           </button>
         </div>
       </div>

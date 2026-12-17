@@ -29,6 +29,7 @@ import {
 } from '../types/workout';
 import { ImportSummary, workoutApi } from '../api/client';
 import { MuscleRadarCard } from '../components/MuscleRadarCard';
+import { haptics } from '../utils/haptics';
 
 interface DashboardPageProps {
   stats: StatsResponse | null;
@@ -51,6 +52,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   >([]);
   const [weightInput, setWeightInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
+  const [weightSavedToast, setWeightSavedToast] = useState(false);
 
   // 备份导入/导出状态
   const [importMode, setImportMode] = useState<'MERGE' | 'OVERWRITE'>('MERGE');
@@ -72,15 +74,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const handleAddWeight = async (e: React.FormEvent) => {
     e.preventDefault();
     const w = parseFloat(weightInput);
-    if (!w || w < 20 || w > 300) return;
+    if (!w || w < 20 || w > 300) {
+      haptics.warning();
+      return;
+    }
     const today = new Date().toISOString().slice(0, 10);
     await workoutApi.saveBodyMetric({
       recordDate: today,
       weightKg: w,
       notes: noteInput.trim() || undefined
     });
+    haptics.success();
     setWeightInput('');
     setNoteInput('');
+    setWeightSavedToast(true);
+    window.setTimeout(() => setWeightSavedToast(false), 2000);
     onRefreshMetrics();
   };
 
@@ -100,8 +108,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       const blob = await workoutApi.exportJsonBackup();
       const dateStr = new Date().toISOString().slice(0, 10);
       triggerDownload(blob, `hevy-tracker-backup-${dateStr}.json`);
+      haptics.success();
     } catch {
-      alert('导出 JSON 备份失败，请确认后端服务正常运行');
+      haptics.warning();
+      alert('导出 JSON 备份失败，请确认存储或后端服务正常运行');
     }
   };
 
@@ -110,8 +120,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       const blob = await workoutApi.exportCsvWorkouts();
       const dateStr = new Date().toISOString().slice(0, 10);
       triggerDownload(blob, `hevy-tracker-workouts-${dateStr}.csv`);
+      haptics.success();
     } catch {
-      alert('导出 CSV 训练明细失败，请确认后端服务正常运行');
+      haptics.warning();
+      alert('导出 CSV 训练明细失败，请确认存储或后端服务正常运行');
     }
   };
 
@@ -131,9 +143,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       const text = await file.text();
       const parsed = JSON.parse(text);
       const summary = await workoutApi.importJsonBackup(parsed, importMode);
+      haptics.success();
       setImportResult(summary);
       onRefreshMetrics();
     } catch {
+      haptics.warning();
       alert('导入失败：请检查所选文件是否为有效的 Hevy Tracker JSON 备份文件');
     } finally {
       setImporting(false);
@@ -206,7 +220,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <span className="text-sm font-semibold text-white">动作预估 1RM 进步曲线</span>
           <select
             value={selectedExId}
-            onChange={(e) => setSelectedExId(Number(e.target.value))}
+            onChange={(e) => {
+              haptics.light();
+              setSelectedExId(Number(e.target.value));
+            }}
             className="max-w-[180px] rounded-lg border border-slate-700 bg-[#0B0E14] px-2.5 py-1 text-xs text-slate-200"
           >
             {exercises.map((ex) => (
@@ -250,11 +267,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <span className="flex items-center gap-1.5 text-sm font-semibold text-white">
             <Scale className="h-4 w-4 text-sky-400" /> 体重变化追踪 (kg)
           </span>
-          {bodyMetrics.length > 0 && (
-            <span className="font-mono text-xs text-sky-400">
-              最新：{bodyMetrics[bodyMetrics.length - 1].weightKg} kg
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {weightSavedToast && (
+              <span className="animate-check-pop rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                已记录 ✓
+              </span>
+            )}
+            {bodyMetrics.length > 0 && (
+              <span className="font-mono text-xs text-sky-400">
+                最新：{bodyMetrics[bodyMetrics.length - 1].weightKg} kg
+              </span>
+            )}
+          </div>
         </div>
 
         <form onSubmit={handleAddWeight} className="flex w-full items-center gap-2">
@@ -276,7 +300,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           />
           <button
             type="submit"
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white shadow shadow-sky-600/20 hover:bg-sky-500"
           >
             <Plus className="h-3.5 w-3.5" /> 记录
           </button>
@@ -315,6 +339,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
         <div className="grid grid-cols-2 gap-2.5">
           <button
+            type="button"
             onClick={handleExportJson}
             className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-blue-500/40 bg-blue-600/15 px-2 py-2.5 text-xs font-semibold text-blue-300 hover:bg-blue-600/25"
           >
@@ -322,6 +347,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <span>导出 JSON 备份</span>
           </button>
           <button
+            type="button"
             onClick={handleExportCsv}
             className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/40 bg-emerald-600/15 px-2 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-600/25"
           >
@@ -335,7 +361,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <span className="text-slate-400">恢复策略：</span>
             <select
               value={importMode}
-              onChange={(e) => setImportMode(e.target.value as 'MERGE' | 'OVERWRITE')}
+              onChange={(e) => {
+                haptics.light();
+                setImportMode(e.target.value as 'MERGE' | 'OVERWRITE');
+              }}
               className="rounded-lg border border-slate-700 bg-[#0B0E14] px-2.5 py-1 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
             >
               <option value="MERGE">增量合并（去重追加）</option>
@@ -351,8 +380,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             className="hidden"
           />
           <button
+            type="button"
             disabled={importing}
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => {
+              haptics.light();
+              fileInputRef.current?.click();
+            }}
             className="flex items-center gap-1.5 rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
           >
             <Upload className="h-3.5 w-3.5 text-amber-400" />
@@ -361,7 +394,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {importResult && (
-          <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+          <div className="animate-slide-up flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <div>
               <div className="font-semibold">

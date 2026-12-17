@@ -2,6 +2,7 @@ import React from 'react';
 import { Sparkles, Download, X } from 'lucide-react';
 import { AppVersionInfo } from '../api/client';
 import { APP_VERSION_NAME } from '../config/appVersion';
+import { haptics } from '../utils/haptics';
 
 interface UpdatePromptModalProps {
   versionInfo: AppVersionInfo;
@@ -13,6 +14,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
   onDismiss
 }) => {
   const handleUpdateNow = () => {
+    haptics.medium();
     if (versionInfo.downloadUrl) {
       window.open(versionInfo.downloadUrl, '_blank', 'noopener,noreferrer');
     } else {
@@ -22,7 +24,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-blue-500/40 bg-[#131822] shadow-2xl">
+      <div className="animate-modal-pop w-full max-w-sm overflow-hidden rounded-2xl border border-blue-500/40 bg-[#131822] shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 bg-blue-600/10 px-4 py-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-blue-400" />
@@ -30,7 +32,11 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
           </div>
           {!versionInfo.forceUpdate && (
             <button
-              onClick={onDismiss}
+              type="button"
+              onClick={() => {
+                haptics.light();
+                onDismiss();
+              }}
               className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
               aria-label="关闭更新提示"
             >
@@ -57,15 +63,20 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
           <div className="flex gap-2 pt-1">
             {!versionInfo.forceUpdate && (
               <button
-                onClick={onDismiss}
+                type="button"
+                onClick={() => {
+                  haptics.light();
+                  onDismiss();
+                }}
                 className="flex-1 rounded-xl border border-slate-700 bg-slate-800/80 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-700"
               >
                 稍后再说
               </button>
             )}
             <button
+              type="button"
               onClick={handleUpdateNow}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow hover:bg-blue-500"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow shadow-blue-600/25 hover:bg-blue-500"
             >
               <Download className="h-3.5 w-3.5" /> 立即下载更新
             </button>

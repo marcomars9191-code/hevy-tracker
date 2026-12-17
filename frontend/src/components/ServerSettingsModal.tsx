@@ -22,6 +22,7 @@ import {
   workoutApi
 } from '../api/client';
 import { APP_VERSION_CODE, APP_VERSION_NAME } from '../config/appVersion';
+import { haptics } from '../utils/haptics';
 
 interface ServerSettingsModalProps {
   onClose: () => void;
@@ -43,15 +44,18 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
   const handleTest = async () => {
+    haptics.light();
     setTesting(true);
     setTestResult(null);
     try {
       const res = await workoutApi.checkServerHealth(urlInput);
+      haptics.success();
       setTestResult({
         ok: true,
         msg: `连接成功！后端状态：${res.status}（服务端最新版本 v${res.versionName ?? '-'}）`
       });
     } catch {
+      haptics.warning();
       setTestResult({
         ok: false,
         msg: '连接失败，请检查服务器公网 IP、端口（如 :3000/api 或 :8080/api）及防火墙放行规则。'
@@ -62,6 +66,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
   };
 
   const handleSave = () => {
+    haptics.success();
     setStorageMode(mode);
     setApiBaseUrl(urlInput);
     setUpdateFeedUrl(updateUrlInput);
@@ -71,6 +76,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
   };
 
   const handleCheckUpdate = async () => {
+    haptics.light();
     setStorageMode(mode);
     setUpdateFeedUrl(updateUrlInput);
     setGithubToken(githubTokenInput);
@@ -83,6 +89,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
   };
 
   const handleResetDemo = () => {
+    haptics.warning();
     if (!window.confirm('确认重置本地数据为初始示例数据？你已记录的本地训练将被清空，建议先导出 JSON 备份。')) {
       return;
     }
@@ -93,7 +100,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-800 bg-[#131822] shadow-2xl">
+      <div className="animate-modal-pop max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-800 bg-[#131822] shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
           <div className="flex items-center gap-2">
             {mode === 'LOCAL' ? (
@@ -104,7 +111,11 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
             <h3 className="text-sm font-bold text-white">运行模式与版本更新</h3>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={() => {
+              haptics.light();
+              onClose();
+            }}
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-4 w-4" />
@@ -118,7 +129,10 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setMode('LOCAL')}
+                onClick={() => {
+                  haptics.light();
+                  setMode('LOCAL');
+                }}
                 className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition ${
                   mode === 'LOCAL'
                     ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
@@ -132,7 +146,10 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setMode('REMOTE')}
+                onClick={() => {
+                  haptics.light();
+                  setMode('REMOTE');
+                }}
                 className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition ${
                   mode === 'REMOTE'
                     ? 'border-blue-500/60 bg-blue-500/15 text-blue-200'
@@ -231,7 +248,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
           <button
             type="button"
             onClick={handleSave}
-            className="w-full rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-500"
+            className="w-full rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white shadow shadow-blue-600/20 hover:bg-blue-500"
           >
             保存设置并刷新数据
           </button>

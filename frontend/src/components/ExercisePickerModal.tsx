@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Search, Dumbbell } from 'lucide-react';
 import { Exercise, MUSCLE_GROUP_LABELS, MuscleGroup } from '../types/workout';
+import { haptics } from '../utils/haptics';
 
 interface ExercisePickerModalProps {
   exercises: Exercise[];
@@ -23,11 +24,18 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4">
-      <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-800 bg-[#131822] sm:rounded-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="animate-slide-up flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-800 bg-[#131822] shadow-2xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
           <h3 className="text-base font-semibold text-white">选择训练动作</h3>
-          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <button
+            type="button"
+            onClick={() => {
+              haptics.light();
+              onClose();
+            }}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -47,10 +55,14 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
             {(Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[]).map((g) => (
               <button
                 key={g}
-                onClick={() => setGroup(g)}
+                type="button"
+                onClick={() => {
+                  haptics.light();
+                  setGroup(g);
+                }}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${
                   group === g
-                    ? 'bg-blue-600 text-white'
+                    ? 'bg-blue-600 text-white shadow'
                     : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
                 }`}
               >
@@ -64,7 +76,11 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
           {filtered.map((ex) => (
             <button
               key={ex.id}
-              onClick={() => onSelect(ex)}
+              type="button"
+              onClick={() => {
+                haptics.medium();
+                onSelect(ex);
+              }}
               className="flex w-full items-center justify-between py-3 text-left transition hover:bg-slate-800/40"
             >
               <div className="flex items-center gap-3">

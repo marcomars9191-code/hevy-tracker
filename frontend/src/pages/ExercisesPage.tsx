@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Search, Plus, Dumbbell } from 'lucide-react';
 import { Exercise, MUSCLE_GROUP_LABELS, MuscleGroup } from '../types/workout';
 import { workoutApi } from '../api/client';
+import { haptics } from '../utils/haptics';
 
 interface ExercisesPageProps {
   exercises: Exercise[];
@@ -34,11 +35,13 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
         equipment: newEquip,
         notes: newNotes.trim() || undefined
       });
+      haptics.success();
       setNewName('');
       setNewNotes('');
       setShowAdd(false);
       onRefresh();
     } catch {
+      haptics.warning();
       alert('动作创建失败（可能名称已存在）');
     }
   };
@@ -51,8 +54,12 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
           <p className="text-xs text-slate-400">按肌群与器械检索，或添加你的专属康复/孤立动作</p>
         </div>
         <button
-          onClick={() => setShowAdd((v) => !v)}
-          className="flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+          type="button"
+          onClick={() => {
+            haptics.light();
+            setShowAdd((v) => !v);
+          }}
+          className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow shadow-blue-600/20 hover:bg-blue-500"
         >
           <Plus className="h-4 w-4" /> 自定义动作
         </button>
@@ -61,7 +68,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
       {showAdd && (
         <form
           onSubmit={handleCreate}
-          className="space-y-3 rounded-2xl border border-blue-500/40 bg-[#131822] p-4"
+          className="animate-modal-pop space-y-3 rounded-2xl border border-blue-500/40 bg-[#131822] p-4"
         >
           <div className="text-sm font-semibold text-white">新增自定义动作</div>
           <input
@@ -127,9 +134,13 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
         {(Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[]).map((g) => (
           <button
             key={g}
-            onClick={() => setGroup(g)}
+            type="button"
+            onClick={() => {
+              haptics.light();
+              setGroup(g);
+            }}
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-              group === g ? 'bg-blue-600 text-white' : 'bg-[#131822] text-slate-400 hover:text-white'
+              group === g ? 'bg-blue-600 text-white shadow' : 'bg-[#131822] text-slate-400 hover:text-white'
             }`}
           >
             {MUSCLE_GROUP_LABELS[g]}

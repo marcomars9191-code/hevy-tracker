@@ -81,25 +81,27 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
 
   return (
     <div className="animate-slide-up fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
-      <div className="overflow-hidden rounded-2xl border border-blue-200 bg-white/95 shadow-xl shadow-slate-900/10 backdrop-blur">
-        <div className="h-1 w-full bg-slate-100">
+      <div className="overflow-hidden rounded-2xl border border-blue-200 bg-white/95 shadow-xl shadow-slate-900/10 backdrop-blur dark:border-blue-500/40 dark:bg-[#131822]/95 dark:shadow-2xl">
+        <div className="h-1 w-full bg-slate-100 dark:bg-slate-800">
           <div
-            className="h-full bg-blue-600 transition-all duration-300"
+            className="h-full bg-blue-600 transition-all duration-300 dark:bg-blue-500"
             style={{ width: `${pct}%` }}
           />
         </div>
         <div className="flex items-center justify-between gap-2 px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
-            <Timer className="h-5 w-5 shrink-0 animate-pulse text-blue-600" />
+            <Timer className="h-5 w-5 shrink-0 animate-pulse text-blue-600 dark:text-blue-400" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="whitespace-nowrap text-[11px] text-slate-500">组间休息</span>
+                <span className="whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">组间休息</span>
                 <button
                   type="button"
                   onClick={toggleSound}
                   title={soundOn ? '关闭提示音' : '开启提示音'}
                   className={`rounded p-0.5 transition ${
-                    soundOn ? 'text-blue-600 hover:bg-blue-50' : 'text-slate-400 hover:bg-slate-100'
+                    soundOn
+                      ? 'text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800'
+                      : 'text-slate-400 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'
                   }`}
                 >
                   {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
@@ -109,13 +111,15 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
                   onClick={toggleVibrate}
                   title={vibrateOn ? '关闭震动提醒' : '开启震动提醒'}
                   className={`rounded p-0.5 transition ${
-                    vibrateOn ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-400 hover:bg-slate-100'
+                    vibrateOn
+                      ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-slate-800'
+                      : 'text-slate-400 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'
                   }`}
                 >
                   <Vibrate className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="font-mono text-xl font-bold leading-tight text-slate-900">
+              <div className="font-mono text-xl font-bold leading-tight text-slate-900 dark:text-white">
                 {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
               </div>
             </div>
@@ -127,7 +131,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
                 haptics.light();
                 onAdjust(-15);
               }}
-              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
+              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Minus className="h-3 w-3" /> 15s
             </button>
@@ -137,7 +141,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
                 haptics.light();
                 onAdjust(15);
               }}
-              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
+              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Plus className="h-3 w-3" /> 15s
             </button>

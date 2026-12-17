@@ -51,17 +51,18 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
 
   return (
     <div className="animate-tab-enter mx-auto max-w-2xl space-y-4 p-4 pb-24">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">动作库 ({exercises.length})</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">按肌群与器械检索，或添加你的专属康复/孤立动作</p>
         </div>
         <button
+          type="button"
           onClick={() => {
             haptics.light();
             setShowAdd((v) => !v);
           }}
-          className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 dark:hover:bg-blue-500"
+          className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"
         >
           <Plus className="h-4 w-4" /> 自定义动作
         </button>
@@ -79,7 +80,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="动作名称（如：靠墙天使 / 胸椎伸展）"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:placeholder-slate-500 dark:focus:bg-[#0B0E14]"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:placeholder-slate-500"
           />
           <div className="grid grid-cols-2 gap-2">
             <select
@@ -114,7 +115,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
           />
           <button
             type="submit"
-            className="w-full rounded-xl bg-blue-600 py-2 text-xs font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-500"
+            className="w-full rounded-xl bg-blue-600 py-2 text-xs font-semibold text-white hover:bg-blue-700"
           >
             保存动作
           </button>
@@ -136,6 +137,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
         {(Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[]).map((g) => (
           <button
             key={g}
+            type="button"
             onClick={() => {
               haptics.light();
               setGroup(g);
@@ -143,7 +145,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
               group === g
                 ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
-                : 'border border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-transparent dark:bg-[#131822] dark:text-slate-400 dark:hover:text-white'
+                : 'border border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-slate-800 dark:bg-[#131822] dark:text-slate-400 dark:hover:text-white'
             }`}
           >
             {MUSCLE_GROUP_LABELS[g]}

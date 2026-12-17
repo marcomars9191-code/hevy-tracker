@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   Plus,
+  Minus,
   Trash2,
   Clock,
   Dumbbell,
@@ -332,6 +333,16 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     );
   };
 
+  const removeLastSetFromBlock = (blockIdx: number) => {
+    haptics.light();
+    setBlocks((prev) =>
+      prev.map((b, idx) => {
+        if (idx !== blockIdx || b.sets.length <= 1) return b;
+        return { ...b, sets: b.sets.slice(0, -1) };
+      })
+    );
+  };
+
   const removeBlock = (blockIdx: number) => {
     haptics.warning();
     setBlocks((prev) => prev.filter((_, idx) => idx !== blockIdx));
@@ -407,14 +418,15 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                 haptics.light();
                 onMinimize();
               }}
-              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-transparent dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
               title="收起到底部胶囊，随时点击恢复"
             >
               <ChevronDown className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" /> 收起
             </button>
             <div className="flex min-w-0 items-center gap-2.5 text-[11px] sm:gap-4 sm:text-xs">
               <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-slate-700 dark:text-slate-300">
-                <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" /> {formatClock(elapsedSeconds)}
+                <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />{' '}
+                {formatClock(elapsedSeconds)}
               </span>
               <span className="shrink-0 whitespace-nowrap font-semibold text-emerald-600 dark:text-emerald-400">
                 {liveVolume.toFixed(0)} kg
@@ -427,7 +439,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               type="button"
               disabled={submitting}
               onClick={handleFinishWorkout}
-              className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 dark:hover:bg-emerald-500"
+              className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
             >
               {submitting ? '保存中...' : '完成训练'}
             </button>
@@ -440,7 +452,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             type="text"
             value={workoutName}
             onChange={(e) => setWorkoutName(e.target.value)}
-            className="w-full bg-transparent text-xl font-bold text-slate-900 placeholder-slate-400 focus:outline-none dark:text-white dark:placeholder-slate-600"
+            className="w-full bg-transparent text-xl font-bold text-slate-900 placeholder-slate-400 focus:outline-none dark:text-white dark:placeholder-slate-500"
             placeholder="输入训练标题..."
           />
           <input
@@ -457,7 +469,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
           {blocks.map((block, bIdx) => (
             <div
               key={`${block.exercise.id}-${bIdx}`}
-              className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4 dark:border-slate-800 dark:bg-[#131822]"
+              className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-[#131822] sm:p-4"
             >
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -466,7 +478,9 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                     <span className="truncate">{block.exercise.name}</span>
                   </h3>
                   {block.exercise.notes && (
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{block.exercise.notes}</p>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      {block.exercise.notes}
+                    </p>
                   )}
                 </div>
                 <button
@@ -523,7 +537,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                           onChange={(e) =>
                             updateSet(bIdx, sIdx, { weightKg: parseFloat(e.target.value) || 0 })
                           }
-                          className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm dark:border-slate-700/80 dark:bg-[#1B2230] dark:text-white"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700/80 dark:bg-[#1B2230] dark:text-white sm:text-sm"
                         />
                       </div>
                       <div>
@@ -533,7 +547,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                           onChange={(e) =>
                             updateSet(bIdx, sIdx, { reps: parseInt(e.target.value, 10) || 0 })
                           }
-                          className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none sm:text-sm dark:border-slate-700/80 dark:bg-[#1B2230] dark:text-white"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700/80 dark:bg-[#1B2230] dark:text-white sm:text-sm"
                         />
                       </div>
                       <div>
@@ -569,13 +583,24 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => addSetToBlock(bIdx)}
-                className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 py-1.5 text-xs font-medium text-slate-600 hover:border-blue-400 hover:text-blue-600 dark:border-slate-700 dark:bg-transparent dark:text-slate-300 dark:hover:border-blue-500 dark:hover:text-blue-400"
-              >
-                <Plus className="h-3.5 w-3.5" /> 添加一组
-              </button>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => addSetToBlock(bIdx)}
+                  className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 py-1.5 text-xs font-medium text-slate-600 hover:border-blue-400 hover:text-blue-600 dark:border-slate-700 dark:bg-transparent dark:text-slate-300 dark:hover:border-blue-500 dark:hover:text-blue-400"
+                >
+                  <Plus className="h-3.5 w-3.5" /> 添加一组
+                </button>
+                {block.sets.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeLastSetFromBlock(bIdx)}
+                    className="flex shrink-0 items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-500 hover:border-rose-300 hover:text-rose-500 dark:border-slate-700 dark:bg-transparent dark:text-slate-400 dark:hover:border-rose-500/60 dark:hover:text-rose-400"
+                  >
+                    <Minus className="h-3.5 w-3.5" /> 减一组
+                  </button>
+                )}
+              </div>
             </div>
           ))}
 

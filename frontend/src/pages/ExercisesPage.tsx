@@ -53,8 +53,12 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
     <div className="animate-tab-enter mx-auto max-w-2xl space-y-4 p-4 pb-24">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">动作库 ({exercises.length})</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">按肌群与器械检索，或添加你的专属康复/孤立动作</p>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+            动作库 ({exercises.length})
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            按肌群与器械检索，或添加你的专属康复/孤立动作
+          </p>
         </div>
         <button
           type="button"
@@ -80,7 +84,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="动作名称（如：靠墙天使 / 胸椎伸展）"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:placeholder-slate-500"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:placeholder-slate-500 dark:focus:bg-[#0B0E14]"
           />
           <div className="grid grid-cols-2 gap-2">
             <select
@@ -172,7 +176,11 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
                 <div className="text-xs text-slate-500 dark:text-slate-400">
                   {MUSCLE_GROUP_LABELS[ex.muscleGroup]} · {ex.equipment}
                 </div>
-                {ex.notes && <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">{ex.notes}</div>}
+                {ex.notes && (
+                  <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                    {ex.notes}
+                  </div>
+                )}
               </div>
             </div>
           </div>

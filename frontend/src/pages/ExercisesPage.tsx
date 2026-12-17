@@ -53,15 +53,15 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
     <div className="animate-tab-enter mx-auto max-w-2xl space-y-4 p-4 pb-24">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-white">动作库 ({exercises.length})</h1>
-          <p className="text-xs text-slate-400">按肌群与器械检索，或添加你的专属康复/孤立动作</p>
+          <h1 className="text-xl font-bold text-slate-900">动作库 ({exercises.length})</h1>
+          <p className="text-xs text-slate-500">按肌群与器械检索，或添加你的专属康复/孤立动作</p>
         </div>
         <button
           onClick={() => {
             haptics.light();
             setShowAdd((v) => !v);
           }}
-          className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow shadow-blue-600/20 hover:bg-blue-500"
+          className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"
         >
           <Plus className="h-4 w-4" /> 自定义动作
         </button>
@@ -70,22 +70,22 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
       {showAdd && (
         <form
           onSubmit={handleCreate}
-          className="animate-modal-pop space-y-3 rounded-2xl border border-blue-500/40 bg-[#131822] p-4"
+          className="animate-modal-pop space-y-3 rounded-2xl border border-blue-200 bg-white p-4 shadow-sm"
         >
-          <div className="text-sm font-semibold text-white">新增自定义动作</div>
+          <div className="text-sm font-semibold text-slate-900">新增自定义动作</div>
           <input
             type="text"
             required
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="动作名称（如：靠墙天使 / 胸椎伸展）"
-            className="w-full rounded-xl border border-slate-700 bg-[#0B0E14] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
           />
           <div className="grid grid-cols-2 gap-2">
             <select
               value={newGroup}
               onChange={(e) => setNewGroup(e.target.value as Exclude<MuscleGroup, 'ALL'>)}
-              className="rounded-xl border border-slate-700 bg-[#0B0E14] px-3 py-2 text-xs text-white"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
             >
               {(['CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'ARMS', 'CORE'] as const).map((g) => (
                 <option key={g} value={g}>
@@ -96,7 +96,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             <select
               value={newEquip}
               onChange={(e) => setNewEquip(e.target.value)}
-              className="rounded-xl border border-slate-700 bg-[#0B0E14] px-3 py-2 text-xs text-white"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
             >
               <option value="BARBELL">杠铃 (BARBELL)</option>
               <option value="DUMBBELL">哑铃 (DUMBBELL)</option>
@@ -110,11 +110,11 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             value={newNotes}
             onChange={(e) => setNewNotes(e.target.value)}
             placeholder="动作要点提示（可选）"
-            className="w-full rounded-xl border border-slate-700 bg-[#0B0E14] px-3 py-2 text-xs text-slate-300"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 placeholder-slate-400"
           />
           <button
             type="submit"
-            className="w-full rounded-xl bg-blue-600 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+            className="w-full rounded-xl bg-blue-600 py-2 text-xs font-semibold text-white hover:bg-blue-700"
           >
             保存动作
           </button>
@@ -128,7 +128,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           placeholder="搜索动作..."
-          className="w-full rounded-xl border border-slate-800 bg-[#131822] py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+          className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-blue-500 focus:outline-none"
         />
       </div>
 
@@ -141,7 +141,9 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
               setGroup(g);
             }}
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-              group === g ? 'bg-blue-600 text-white shadow shadow-blue-600/25' : 'bg-[#131822] text-slate-400 hover:text-white'
+              group === g
+                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
+                : 'border border-slate-200 bg-white text-slate-600 hover:text-slate-900'
             }`}
           >
             {MUSCLE_GROUP_LABELS[g]}
@@ -149,26 +151,26 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
         ))}
       </div>
 
-      <div className="divide-y divide-slate-800/80 rounded-2xl border border-slate-800 bg-[#131822] px-4">
+      <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm">
         {filtered.map((ex) => (
           <div key={ex.id} className="flex items-center justify-between py-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-blue-400">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                 <Dumbbell className="h-4 w-4" />
               </div>
               <div>
-                <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                   {ex.name}
                   {ex.isCustom && (
-                    <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] text-blue-300">
+                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 ring-1 ring-blue-200">
                       自定义
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-slate-400">
+                <div className="text-xs text-slate-500">
                   {MUSCLE_GROUP_LABELS[ex.muscleGroup]} · {ex.equipment}
                 </div>
-                {ex.notes && <div className="mt-0.5 text-[11px] text-slate-500">{ex.notes}</div>}
+                {ex.notes && <div className="mt-0.5 text-[11px] text-slate-400">{ex.notes}</div>}
               </div>
             </div>
           </div>

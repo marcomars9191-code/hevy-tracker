@@ -213,19 +213,19 @@ export default function App() {
   const showMinimizedPill = activeMode && isWorkoutMinimized;
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-slate-100">
+    <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* 杀后台自动恢复草稿的浮动轻提示 */}
       {restoredNotice && (
         <div className="animate-slide-up fixed left-0 right-0 top-14 z-50 mx-auto max-w-md px-4">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-[#131822]/95 px-3.5 py-2.5 text-xs text-emerald-200 shadow-2xl backdrop-blur">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white/95 px-3.5 py-2.5 text-xs text-emerald-700 shadow-lg backdrop-blur">
             <span className="flex items-center gap-2 font-medium">
-              <RotateCcw className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <RotateCcw className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
               已自动恢复上次未完成的训练进度
             </span>
             <button
               type="button"
               onClick={() => setRestoredNotice(false)}
-              className="shrink-0 text-[11px] text-slate-400 hover:text-white"
+              className="shrink-0 text-[11px] text-slate-500 hover:text-slate-800"
             >
               知道了
             </button>
@@ -234,18 +234,18 @@ export default function App() {
       )}
 
       {/* 顶部轻量应用栏：品牌 + 当前存储模式 / 检查更新入口 */}
-      <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-[#0B0E14]/90 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-extrabold tracking-tight text-white">Hevy Tracker</span>
-            <span className="rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+            <span className="text-sm font-extrabold tracking-tight text-slate-900">Hevy Tracker</span>
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
               v{APP_VERSION_NAME}
             </span>
             <span
               className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
                 storageMode === 'LOCAL'
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : 'bg-blue-500/15 text-blue-300'
+                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                  : 'bg-blue-50 text-blue-700 ring-1 ring-blue-200'
               }`}
             >
               {storageMode === 'LOCAL' ? '本地离线' : '云端模式'}
@@ -256,9 +256,9 @@ export default function App() {
               haptics.light();
               setShowSettings(true);
             }}
-            className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#131822] px-2.5 py-1 text-xs text-slate-300 hover:border-slate-700 hover:text-white"
+            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
           >
-            <Settings className="h-3.5 w-3.5 text-blue-400" />
+            <Settings className="h-3.5 w-3.5 text-blue-600" />
             <span>模式 / 更新</span>
           </button>
         </div>
@@ -267,14 +267,14 @@ export default function App() {
       {/* 刚完成训练时的 PR 祝贺横幅 */}
       {justCompletedSession && (
         <div className="animate-slide-up mx-auto max-w-2xl px-4 pt-4">
-          <div className="flex items-center justify-between rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
+          <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
             <div className="flex items-center gap-2.5">
-              <Award className="h-5 w-5 text-amber-400" />
+              <Award className="h-5 w-5 text-amber-500" />
               <div className="text-xs">
-                <div className="font-bold text-amber-300">
+                <div className="font-bold text-amber-800">
                   训练已归档：{justCompletedSession.name}
                 </div>
-                <div className="text-slate-300">
+                <div className="text-amber-700/90">
                   总容量 {justCompletedSession.totalVolume} kg · 达成{' '}
                   {justCompletedSession.sets.filter((s) => s.isPr).length} 项新 PR！
                 </div>
@@ -285,7 +285,7 @@ export default function App() {
                 haptics.light();
                 setJustCompletedSession(null);
               }}
-              className="text-xs text-slate-400 hover:text-white"
+              className="text-xs text-slate-500 hover:text-slate-800"
             >
               关闭
             </button>
@@ -342,14 +342,14 @@ export default function App() {
       )}
 
       {/* 底部导航栏（模仿 Hevy 经典三栏布局） */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-[#131822]/95 backdrop-blur">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-around py-1.5">
           <button
             onClick={() => switchTab('workout')}
             className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
               tab === 'workout'
-                ? 'bg-blue-500/10 text-blue-400'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-blue-50 text-blue-600'
+                : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <Dumbbell className={`h-5 w-5 transition-transform ${tab === 'workout' ? 'scale-110' : ''}`} />
@@ -359,8 +359,8 @@ export default function App() {
             onClick={() => switchTab('exercises')}
             className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
               tab === 'exercises'
-                ? 'bg-blue-500/10 text-blue-400'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-blue-50 text-blue-600'
+                : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <LayoutList className={`h-5 w-5 transition-transform ${tab === 'exercises' ? 'scale-110' : ''}`} />
@@ -370,8 +370,8 @@ export default function App() {
             onClick={() => switchTab('stats')}
             className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
               tab === 'stats'
-                ? 'bg-blue-500/10 text-blue-400'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-blue-50 text-blue-600'
+                : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <BarChart3 className={`h-5 w-5 transition-transform ${tab === 'stats' ? 'scale-110' : ''}`} />

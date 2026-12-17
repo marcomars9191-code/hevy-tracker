@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Timer, Plus, Minus, SkipForward } from 'lucide-react';
+import { Timer, Plus, Minus, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import {
+  isRestSoundEnabled,
+  setRestSoundEnabled,
+  triggerRestCompleteAlert,
+  unlockRestAudio
+} from '../utils/restAlert';
 
 interface RestTimerBarProps {
   endTimeMs: number | null;
@@ -17,8 +23,13 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
   onComplete
 }) => {
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isRestSoundEnabled());
   const onCompleteRef = useRef(onComplete);
+  const soundEnabledRef = useRef(soundEnabled);
+  const alertedEndTimeRef = useRef<number | null>(null);
+
   onCompleteRef.current = onComplete;
+  soundEnabledRef.current = soundEnabled;
 
   useEffect(() => {
     if (!endTimeMs) {
@@ -29,7 +40,9 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
     const updateRemaining = () => {
       const remaining = Math.max(0, Math.ceil((endTimeMs - Date.now()) / 1000));
       setSecondsLeft(remaining);
-      if (remaining <= 0) {
+      if (remaining <= 0 && alertedEndTimeRef.current !== endTimeMs) {
+        alertedEndTimeRef.current = endTimeMs;
+        triggerRestCompleteAlert(soundEnabledRef.current);
         onCompleteRef.current();
       }
     };
@@ -38,6 +51,15 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
     const timer = window.setInterval(updateRemaining, 250);
     return () => window.clearInterval(timer);
   }, [endTimeMs]);
+
+  const toggleSound = () => {
+    unlockRestAudio();
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      setRestSoundEnabled(next);
+      return next;
+    });
+  };
 
   if (!endTimeMs || secondsLeft <= 0) return null;
 
@@ -54,7 +76,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
             style={{ width: `${pct}%` }}
           />
         </div>
-        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <Timer className="h-5 w-5 shrink-0 animate-pulse text-blue-400" />
             <div className="min-w-0">
@@ -67,14 +89,33 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => onAdjust(-15)}
+              onClick={toggleSound}
+              title={soundEnabled ? '关闭结束提示音' : '开启结束提示音'}
+              aria-label={soundEnabled ? '关闭结束提示音' : '开启结束提示音'}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                soundEnabled
+                  ? 'border-blue-500/40 bg-blue-500/15 text-blue-300 hover:bg-blue-500/25'
+                  : 'border-slate-700 bg-slate-800 text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                unlockRestAudio();
+                onAdjust(-15);
+              }}
               className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
               <Minus className="h-3 w-3" /> 15s
             </button>
             <button
               type="button"
-              onClick={() => onAdjust(15)}
+              onClick={() => {
+                unlockRestAudio();
+                onAdjust(15);
+              }}
               className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
               <Plus className="h-3 w-3" /> 15s

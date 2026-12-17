@@ -19,6 +19,7 @@ import {
 import { workoutApi } from '../api/client';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { RestTimerBar } from '../components/RestTimerBar';
+import { unlockRestAudio } from '../utils/restAlert';
 
 interface ActiveExerciseBlock {
   exercise: Exercise;
@@ -125,12 +126,14 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const startRestTimer = useCallback((seconds: number) => {
+    unlockRestAudio();
     const duration = Math.max(15, seconds || 90);
     setRestTotal(duration);
     setRestEndTimeMs(Date.now() + duration * 1000);
   }, []);
 
   const handleAdjustRest = useCallback((deltaSeconds: number) => {
+    unlockRestAudio();
     setRestEndTimeMs((prev) => {
       if (!prev) return null;
       const next = prev + deltaSeconds * 1000;

@@ -21,6 +21,7 @@ import { workoutApi } from '../api/client';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { unlockRestAudio } from '../utils/restAlert';
+import { hapticLight, hapticSuccess } from '../utils/haptics';
 
 interface ActiveExerciseBlock {
   exercise: Exercise;
@@ -167,7 +168,10 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     const targetBlock = blocks[blockIdx];
     const targetSet = targetBlock?.sets[setIdx];
     if (patch.completed === true && targetSet && !targetSet.completed) {
+      hapticSuccess();
       startRestTimer(targetBlock.restSeconds);
+    } else if (patch.completed === false && targetSet && targetSet.completed) {
+      hapticLight();
     }
 
     setBlocks((prev) =>
@@ -251,6 +255,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         notes,
         sets: payloadSets
       });
+      hapticSuccess();
       onFinish(saved);
     } catch (err) {
       console.error(err);
@@ -272,6 +277,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       <div className="sticky top-0 z-30 border-b border-slate-800 bg-[#0B0E14]/95 px-3 py-2.5 backdrop-blur">
         <div className="flex items-center justify-between gap-2">
           <button
+            data-haptic="warning"
             onClick={onCancel}
             className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-500/10"
           >
@@ -289,6 +295,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             </span>
           </div>
           <button
+            data-haptic="medium"
             disabled={submitting}
             onClick={handleFinishWorkout}
             className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50"
@@ -334,6 +341,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                 )}
               </div>
               <button
+                data-haptic="warning"
                 onClick={() => removeBlock(bIdx)}
                 className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
                 title="移除动作"
@@ -359,13 +367,14 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                 return (
                   <div
                     key={sIdx}
-                    className={`grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 rounded-xl px-1 py-1.5 transition ${
-                      s.completed ? 'bg-emerald-500/15' : 'bg-[#0B0E14]/60'
+                    className={`grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 rounded-xl px-1 py-1.5 transition-colors duration-200 ${
+                      s.completed ? 'animate-row-flash bg-emerald-500/15' : 'bg-[#0B0E14]/60'
                     }`}
                   >
                     <div className="flex justify-center">
                       <button
                         type="button"
+                        data-haptic="medium"
                         onClick={() => cycleSetType(bIdx, sIdx, s.setType)}
                         title={`点击切换组类型（当前：${badge.label}）`}
                         className={`flex h-7 w-7 items-center justify-center rounded-md border text-xs font-bold ${badge.color}`}
@@ -415,10 +424,11 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                     <div className="flex justify-center">
                       <button
                         type="button"
+                        data-haptic="none"
                         onClick={() => updateSet(bIdx, sIdx, { completed: !s.completed })}
-                        className={`flex h-8 w-9 items-center justify-center rounded-lg transition ${
+                        className={`flex h-8 w-9 items-center justify-center rounded-lg ${
                           s.completed
-                            ? 'bg-emerald-500 text-slate-950 shadow'
+                            ? 'animate-check-pop bg-emerald-500 text-slate-950 shadow'
                             : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
                         }`}
                       >

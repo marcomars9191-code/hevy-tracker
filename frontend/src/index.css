@@ -6,6 +6,53 @@ html,
 body {
   overflow-x: hidden;
   max-width: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 全局按键弹性按压微交互 */
+button:not(:disabled) {
+  touch-action: manipulation;
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+/* 勾选完成某一组时的清脆弹跳动画 */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-check-pop {
+  animation: check-pop 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 完成组时的整行轻微高亮脉冲 */
+@keyframes row-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+}
+
+.animate-row-flash {
+  animation: row-flash 380ms ease-out;
 }
 
 /* 隐藏数字输入框默认上下箭头，保持移动端表格紧凑对齐 */

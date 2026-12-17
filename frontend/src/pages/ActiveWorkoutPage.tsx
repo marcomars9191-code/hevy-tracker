@@ -6,7 +6,8 @@ import {
   Clock,
   Dumbbell,
   Award,
-  XCircle
+  XCircle,
+  BellRing
 } from 'lucide-react';
 import {
   Exercise,
@@ -51,6 +52,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   const [showPicker, setShowPicker] = useState(false);
   const [restEndTimeMs, setRestEndTimeMs] = useState<number | null>(null);
   const [restTotal, setRestTotal] = useState(90);
+  const [restFinishedBanner, setRestFinishedBanner] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // 训练总计时器
@@ -126,14 +128,15 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const startRestTimer = useCallback((seconds: number) => {
+    // 在用户点击勾选完成组的同步手势内解锁 Web Audio API，防止移动端静音策略拦截
     unlockRestAudio();
     const duration = Math.max(15, seconds || 90);
+    setRestFinishedBanner(false);
     setRestTotal(duration);
     setRestEndTimeMs(Date.now() + duration * 1000);
   }, []);
 
   const handleAdjustRest = useCallback((deltaSeconds: number) => {
-    unlockRestAudio();
     setRestEndTimeMs((prev) => {
       if (!prev) return null;
       const next = prev + deltaSeconds * 1000;
@@ -143,8 +146,17 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     setRestTotal((prev) => Math.max(15, prev + deltaSeconds));
   }, []);
 
-  const handleClearRest = useCallback(() => {
+  const handleSkipRest = useCallback(() => {
     setRestEndTimeMs(null);
+    setRestFinishedBanner(false);
+  }, []);
+
+  const handleCompleteRest = useCallback(() => {
+    setRestEndTimeMs(null);
+    setRestFinishedBanner(true);
+    window.setTimeout(() => {
+      setRestFinishedBanner(false);
+    }, 3500);
   }, []);
 
   const updateSet = (
@@ -450,12 +462,22 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         />
       )}
 
+      {/* 休息结束瞬时视觉提醒条 */}
+      {restFinishedBanner && (
+        <div className="fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
+          <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/50 bg-emerald-600/95 px-4 py-3 text-sm font-bold text-white shadow-2xl backdrop-blur">
+            <BellRing className="h-4 w-4 animate-bounce" />
+            <span>组间休息结束，准备开始下一组！</span>
+          </div>
+        </div>
+      )}
+
       <RestTimerBar
         endTimeMs={restEndTimeMs}
         totalSeconds={restTotal}
         onAdjust={handleAdjustRest}
-        onSkip={handleClearRest}
-        onComplete={handleClearRest}
+        onSkip={handleSkipRest}
+        onComplete={handleCompleteRest}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 const STORAGE_KEY_SOUND = 'hevy_rest_sound_enabled';
+const STORAGE_KEY_VIBRATE = 'hevy_rest_vibrate_enabled';
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -14,8 +15,27 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
+export function isRestSoundEnabled(): boolean {
+  const val = window.localStorage.getItem(STORAGE_KEY_SOUND);
+  return val === null ? true : val === 'true';
+}
+
+export function setRestSoundEnabled(enabled: boolean): void {
+  window.localStorage.setItem(STORAGE_KEY_SOUND, String(enabled));
+}
+
+export function isRestVibrateEnabled(): boolean {
+  const val = window.localStorage.getItem(STORAGE_KEY_VIBRATE);
+  return val === null ? true : val === 'true';
+}
+
+export function setRestVibrateEnabled(enabled: boolean): void {
+  window.localStorage.setItem(STORAGE_KEY_VIBRATE, String(enabled));
+}
+
 /**
- * 在用户点击手势（勾选完成组 / 调整时间）中调用，解除移动端浏览器与 Android WebView 的自动播放限制
+ * 必须在用户点击交互（如勾选完成某组）的同步事件中调用，
+ * 用于解锁移动端浏览器 / Android WebView 的 Web Audio API 自动播放限制。
  */
 export function unlockRestAudio(): void {
   try {
@@ -24,43 +44,21 @@ export function unlockRestAudio(): void {
     if (ctx.state === 'suspended') {
       void ctx.resume();
     }
+    // 播放极短静音脉冲以确保音频通道处于唤醒状态
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
   } catch {
-    // 忽略不支持音频上下文的环境
-  }
-}
-
-export function isRestSoundEnabled(): boolean {
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY_SOUND);
-    return saved === null ? true : saved === 'true';
-  } catch {
-    return true;
-  }
-}
-
-export function setRestSoundEnabled(enabled: boolean): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY_SOUND, String(enabled));
-  } catch {
-    // 忽略存储异常
+    // 忽略不支持环境的异常
   }
 }
 
 /**
- * 播放组间休息结束三连提示音（880Hz -> 880Hz -> 1175Hz）并触发手机节奏震动
+ * 播放清脆的三段式计时结束提示音（880Hz -> 880Hz -> 1320Hz）
  */
-export function triggerRestCompleteAlert(soundEnabled = true): void {
-  // 1. 手机震动提醒（三段节奏震动，与提示音同步）
-  try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate([180, 90, 180, 90, 320]);
-    }
-  } catch {
-    // 忽略不支持 Vibration API 的设备
-  }
-
-  // 2. Web Audio API 合成提示音
-  if (!soundEnabled) return;
+export function playRestBeep(): void {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
@@ -69,31 +67,56 @@ export function triggerRestCompleteAlert(soundEnabled = true): void {
     }
 
     const now = ctx.currentTime;
-    const beeps: Array<{ startOffset: number; duration: number; freq: number }> = [
-      { startOffset: 0, duration: 0.14, freq: 880 },
-      { startOffset: 0.24, duration: 0.14, freq: 880 },
-      { startOffset: 0.48, duration: 0.28, freq: 1174.66 }
+    const notes = [
+      { freq: 880, start: 0, duration: 0.14 },
+      { freq: 880, start: 0.2, duration: 0.14 },
+      { freq: 1320, start: 0.4, duration: 0.32 }
     ];
 
-    for (const beep of beeps) {
+    for (const note of notes) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(beep.freq, now + beep.startOffset);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(note.freq, now + note.start);
 
-      // 平滑淡入淡出包络，避免扬声器产生“咔哒”爆音
-      gain.gain.setValueAtTime(0.0001, now + beep.startOffset);
-      gain.gain.exponentialRampToValueAtTime(0.32, now + beep.startOffset + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + beep.startOffset + beep.duration);
+      // 平滑淡入淡出，避免产生刺耳爆音
+      gain.gain.setValueAtTime(0.0001, now + note.start);
+      gain.gain.exponentialRampToValueAtTime(0.35, now + note.start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.duration);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
 
-      osc.start(now + beep.startOffset);
-      osc.stop(now + beep.startOffset + beep.duration + 0.02);
+      osc.start(now + note.start);
+      osc.stop(now + note.start + note.duration + 0.02);
     }
   } catch {
-    // 忽略音频调度异常
+    // 忽略音频播放失败
+  }
+}
+
+/**
+ * 触发手机三段式震动提醒（短-短-长）
+ */
+export function triggerRestVibration(): void {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([180, 100, 180, 100, 380]);
+    }
+  } catch {
+    // 忽略不支持震动的设备
+  }
+}
+
+/**
+ * 倒计时自然归零时统一触发提示音与震动
+ */
+export function triggerRestCompleteAlert(): void {
+  if (isRestSoundEnabled()) {
+    playRestBeep();
+  }
+  if (isRestVibrateEnabled()) {
+    triggerRestVibration();
   }
 }

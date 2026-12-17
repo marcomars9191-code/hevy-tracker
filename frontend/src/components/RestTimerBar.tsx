@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Timer, Plus, Minus, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { Timer, Plus, Minus, SkipForward, Volume2, VolumeX, Vibrate } from 'lucide-react';
 import {
   isRestSoundEnabled,
+  isRestVibrateEnabled,
   setRestSoundEnabled,
+  setRestVibrateEnabled,
   triggerRestCompleteAlert,
   unlockRestAudio
 } from '../utils/restAlert';
@@ -23,13 +25,12 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
   onComplete
 }) => {
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isRestSoundEnabled());
-  const onCompleteRef = useRef(onComplete);
-  const soundEnabledRef = useRef(soundEnabled);
-  const alertedEndTimeRef = useRef<number | null>(null);
+  const [soundOn, setSoundOn] = useState(() => isRestSoundEnabled());
+  const [vibrateOn, setVibrateOn] = useState(() => isRestVibrateEnabled());
 
+  const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
-  soundEnabledRef.current = soundEnabled;
+  const alertedEndTimeRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!endTimeMs) {
@@ -42,7 +43,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
       setSecondsLeft(remaining);
       if (remaining <= 0 && alertedEndTimeRef.current !== endTimeMs) {
         alertedEndTimeRef.current = endTimeMs;
-        triggerRestCompleteAlert(soundEnabledRef.current);
+        triggerRestCompleteAlert();
         onCompleteRef.current();
       }
     };
@@ -53,12 +54,21 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
   }, [endTimeMs]);
 
   const toggleSound = () => {
-    unlockRestAudio();
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      setRestSoundEnabled(next);
-      return next;
-    });
+    const next = !soundOn;
+    setSoundOn(next);
+    setRestSoundEnabled(next);
+    if (next) {
+      unlockRestAudio();
+    }
+  };
+
+  const toggleVibrate = () => {
+    const next = !vibrateOn;
+    setVibrateOn(next);
+    setRestVibrateEnabled(next);
+    if (next && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(40);
+    }
   };
 
   if (!endTimeMs || secondsLeft <= 0) return null;
@@ -80,7 +90,29 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
           <div className="flex min-w-0 items-center gap-2">
             <Timer className="h-5 w-5 shrink-0 animate-pulse text-blue-400" />
             <div className="min-w-0">
-              <div className="whitespace-nowrap text-[11px] text-slate-400">组间休息</div>
+              <div className="flex items-center gap-1.5">
+                <span className="whitespace-nowrap text-[11px] text-slate-400">组间休息</span>
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  title={soundOn ? '关闭提示音' : '开启提示音'}
+                  className={`rounded p-0.5 transition ${
+                    soundOn ? 'text-blue-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-800'
+                  }`}
+                >
+                  {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleVibrate}
+                  title={vibrateOn ? '关闭震动提醒' : '开启震动提醒'}
+                  className={`rounded p-0.5 transition ${
+                    vibrateOn ? 'text-emerald-400 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-800'
+                  }`}
+                >
+                  <Vibrate className="h-3.5 w-3.5" />
+                </button>
+              </div>
               <div className="font-mono text-xl font-bold leading-tight text-white">
                 {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
               </div>
@@ -89,33 +121,14 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={toggleSound}
-              title={soundEnabled ? '关闭结束提示音' : '开启结束提示音'}
-              aria-label={soundEnabled ? '关闭结束提示音' : '开启结束提示音'}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
-                soundEnabled
-                  ? 'border-blue-500/40 bg-blue-500/15 text-blue-300 hover:bg-blue-500/25'
-                  : 'border-slate-700 bg-slate-800 text-slate-500 hover:text-slate-300'
-              }`}
-            >
-              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                unlockRestAudio();
-                onAdjust(-15);
-              }}
+              onClick={() => onAdjust(-15)}
               className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
               <Minus className="h-3 w-3" /> 15s
             </button>
             <button
               type="button"
-              onClick={() => {
-                unlockRestAudio();
-                onAdjust(15);
-              }}
+              onClick={() => onAdjust(15)}
               className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
               <Plus className="h-3 w-3" /> 15s

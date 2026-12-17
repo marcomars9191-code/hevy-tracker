@@ -4,6 +4,12 @@ services:
   mysql:
     image: mysql:8.0
     container_name: hevy-mysql
+    restart: unless-stopped
+    # 针对 2核2G 阿里云服务器的低内存优化参数（内存控制在 ~200MB）
+    command: >
+      --innodb-buffer-pool-size=128M
+      --performance-schema=OFF
+      --max-connections=30
     environment:
       MYSQL_DATABASE: hevy_tracker
       MYSQL_ROOT_PASSWORD: hevy_root_password
@@ -20,20 +26,30 @@ services:
   backend:
     build: ./backend
     container_name: hevy-backend
+    restart: unless-stopped
     depends_on:
       mysql:
         condition: service_healthy
     environment:
+      # 针对 2核2G 服务器的 JVM 堆内存限制（内存控制在 ~384MB）
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m -XX:+UseSerialGC"
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hevy_tracker?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: hevy_root_password
       SPRING_DATASOURCE_DRIVER: com.mysql.cj.jdbc.Driver
+      # 版本更新弹窗控制（发布新 APK 后调大 CODE 并更新链接，手机端打开即自动弹窗提示）
+      APP_VERSION_CODE: ${APP_VERSION_CODE:-1}
+      APP_VERSION_NAME: ${APP_VERSION_NAME:-1.0.0}
+      APP_RELEASE_NOTES: ${APP_RELEASE_NOTES:-"初始正式版：包含训练计划、实时组数记录、肌群雷达图与 JSON/CSV 备份恢复。"}
+      APP_DOWNLOAD_URL: ${APP_DOWNLOAD_URL:-"https://github.com/marcomars9191-code/hevy-tracker/releases/latest"}
+      APP_FORCE_UPDATE: ${APP_FORCE_UPDATE:-false}
     ports:
       - "8080:8080"
 
   frontend:
     build: ./frontend
     container_name: hevy-frontend
+    restart: unless-stopped
     depends_on:
       - backend
     ports:

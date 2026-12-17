@@ -100,7 +100,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
                   title={soundOn ? '关闭提示音' : '开启提示音'}
                   className={`rounded p-0.5 transition ${
                     soundOn
-                      ? 'text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800'
+                      ? 'text-blue-600 hover:bg-slate-100 dark:text-blue-400 dark:hover:bg-slate-800'
                       : 'text-slate-400 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -112,7 +112,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
                   title={vibrateOn ? '关闭震动提醒' : '开启震动提醒'}
                   className={`rounded p-0.5 transition ${
                     vibrateOn
-                      ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-slate-800'
+                      ? 'text-emerald-600 hover:bg-slate-100 dark:text-emerald-400 dark:hover:bg-slate-800'
                       : 'text-slate-400 hover:bg-slate-100 dark:text-slate-600 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -151,7 +151,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
                 haptics.warning();
                 onSkip();
               }}
-              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-500"
             >
               <span>跳过</span>
               <SkipForward className="h-3.5 w-3.5" />

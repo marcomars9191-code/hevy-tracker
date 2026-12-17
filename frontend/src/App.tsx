@@ -202,6 +202,23 @@ export default function App() {
     setSelectedRoutine(null);
   };
 
+  const handleDataCleared = () => {
+    clearWorkoutDraft();
+    setInitialDraft(null);
+    setRestoredNotice(false);
+    setActiveMode(false);
+    setIsWorkoutMinimized(false);
+    setSelectedRoutine(null);
+    setJustCompletedSession(null);
+    setWorkoutSummary({
+      name: '训练进行中',
+      elapsedSeconds: 0,
+      completedSets: 0,
+      liveVolume: 0,
+      restSecondsLeft: 0
+    });
+  };
+
   const switchTab = (next: Tab) => {
     if (tab !== next) {
       haptics.light();
@@ -401,6 +418,7 @@ export default function App() {
         <ServerSettingsModal
           onClose={() => setShowSettings(false)}
           onSaved={loadAll}
+          onDataCleared={handleDataCleared}
           onManualCheckUpdate={checkForUpdate}
         />
       )}

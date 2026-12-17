@@ -58,11 +58,6 @@ function toIsoLocal(date: Date): string {
   )}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-function toDateOnly(date: Date): string {
-  const pad = (v: number) => String(v).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 function formatMonthDay(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso.slice(5, 10);
@@ -92,6 +87,10 @@ function normalizeSetType(val?: string): SetType {
   return 'NORMAL';
 }
 
+/**
+ * 首次启动默认初始化 16 个内置动作与 2 套推拉模板；
+ * 训练记录（sessions）与体重记录（bodyMetrics）保持空白，不写入模拟数据。
+ */
 function buildSeedState(): LocalDbState {
   const state: LocalDbState = {
     initialized: true,
@@ -187,85 +186,6 @@ function buildSeedState(): LocalDbState {
 
   state.routines.push(pushRoutine, pullRoutine);
 
-  const buildSet = (
-    exercise: Exercise,
-    setOrder: number,
-    setType: SetType,
-    weightKg: number,
-    reps: number,
-    rpe: number,
-    isPr: boolean
-  ): WorkoutSetItem => ({
-    id: state.nextIds.set++,
-    exercise,
-    exerciseId: exercise.id,
-    setOrder,
-    setType,
-    weightKg,
-    reps,
-    rpe,
-    estimated1rm: calculateEstimated1RM(weightKg, reps),
-    isPr,
-    completed: true
-  });
-
-  const d4 = new Date(now.getTime() - 4 * 86400000);
-  const d4End = new Date(d4.getTime() + 52 * 60000);
-  const pullSets: WorkoutSetItem[] = [
-    buildSet(chestSupportedRow, 1, 'NORMAL', 16, 12, 8.0, true),
-    buildSet(chestSupportedRow, 2, 'NORMAL', 18, 10, 8.5, true),
-    buildSet(chestSupportedRow, 3, 'NORMAL', 18, 9, 9.0, false),
-    buildSet(singleArmPulldown, 1, 'NORMAL', 25, 12, 8.0, true),
-    buildSet(singleArmPulldown, 2, 'NORMAL', 25, 11, 8.5, false),
-    buildSet(seatedCableRow, 1, 'NORMAL', 40, 12, 8.0, true),
-    buildSet(seatedCableRow, 2, 'NORMAL', 45, 10, 8.5, true)
-  ];
-
-  const d2 = new Date(now.getTime() - 2 * 86400000);
-  const d2End = new Date(d2.getTime() + 48 * 60000);
-  const pushSets: WorkoutSetItem[] = [
-    buildSet(benchPress, 1, 'WARMUP', 40, 10, 6.0, false),
-    buildSet(benchPress, 2, 'NORMAL', 60, 8, 8.0, true),
-    buildSet(benchPress, 3, 'NORMAL', 62.5, 7, 8.5, true),
-    buildSet(inclineDbPress, 1, 'NORMAL', 18, 10, 8.0, true),
-    buildSet(inclineDbPress, 2, 'NORMAL', 18, 9, 8.5, false),
-    buildSet(lateralRaise, 1, 'NORMAL', 8, 15, 8.5, true)
-  ];
-
-  const calcVol = (sets: WorkoutSetItem[]) =>
-    round2(sets.reduce((acc, s) => acc + s.weightKg * s.reps, 0));
-
-  state.sessions.push(
-    {
-      id: state.nextIds.session++,
-      routineId: pushRoutine.id,
-      name: pushRoutine.name,
-      startTime: toIsoLocal(d2),
-      endTime: toIsoLocal(d2End),
-      durationSeconds: 2880,
-      totalVolume: calcVol(pushSets),
-      sets: pushSets
-    },
-    {
-      id: state.nextIds.session++,
-      routineId: pullRoutine.id,
-      name: pullRoutine.name,
-      startTime: toIsoLocal(d4),
-      endTime: toIsoLocal(d4End),
-      durationSeconds: 3120,
-      totalVolume: calcVol(pullSets),
-      sets: pullSets
-    }
-  );
-
-  const d14 = new Date(now.getTime() - 14 * 86400000);
-  const d7 = new Date(now.getTime() - 7 * 86400000);
-  state.bodyMetrics.push(
-    { id: state.nextIds.bodyMetric++, recordDate: toDateOnly(d14), weightKg: 54.2, notes: '增肌期起点' },
-    { id: state.nextIds.bodyMetric++, recordDate: toDateOnly(d7), weightKg: 54.8, notes: '练后全脂奶+乳清蛋白补充' },
-    { id: state.nextIds.bodyMetric++, recordDate: toDateOnly(now), weightKg: 55.3, notes: '状态稳定，训练容量稳步提升' }
-  );
-
   return state;
 }
 
@@ -298,9 +218,21 @@ function escapeCsv(val?: string | null): string {
 }
 
 export const localDb = {
-  resetToSeed(): void {
-    const seeded = buildSeedState();
-    saveState(seeded);
+  /** 仅清空训练历史与体重记录，保留动作库与训练模板 */
+  clearRecords(): void {
+    const state = loadState();
+    state.sessions = [];
+    state.bodyMetrics = [];
+    state.nextIds.session = 1;
+    state.nextIds.set = 1;
+    state.nextIds.bodyMetric = 1;
+    saveState(state);
+  },
+
+  /** 恢复为干净初始状态（16 个内置动作 + 2 套默认模板，0 条训练与体重记录） */
+  resetToClean(): void {
+    const clean = buildSeedState();
+    saveState(clean);
   },
 
   getExercises(muscleGroup?: string, keyword?: string): Exercise[] {

@@ -14,6 +14,7 @@ import {
 import { workoutApi } from '../api/client';
 import { APP_VERSION_NAME } from '../config/appVersion';
 import { useTheme } from '../context/ThemeContext';
+import { clearWorkoutDraft } from '../storage/workoutDraft';
 import {
   isRestSoundEnabled,
   isRestVibrateEnabled,
@@ -28,12 +29,14 @@ export type UpdateCheckStatus = 'updated' | 'latest' | 'error';
 interface ServerSettingsModalProps {
   onClose: () => void;
   onSaved: () => void;
+  onDataCleared?: () => void;
   onManualCheckUpdate: () => Promise<UpdateCheckStatus>;
 }
 
 export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
   onClose,
   onSaved,
+  onDataCleared,
   onManualCheckUpdate
 }) => {
   const { isDark, setTheme } = useTheme();
@@ -73,12 +76,18 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
     }
   };
 
-  const handleResetDemo = () => {
+  const handleClearRecords = () => {
     haptics.warning();
-    if (!window.confirm('确认重置本地数据为初始示例数据？已记录的训练将被清空，建议先在数据统计页导出备份。')) {
+    if (
+      !window.confirm(
+        '确认清空所有训练记录、PR 统计、体重数据及当前未完成草稿？（动作库与训练计划模板会保留）'
+      )
+    ) {
       return;
     }
-    workoutApi.resetLocalDemoData();
+    workoutApi.clearLocalRecords();
+    clearWorkoutDraft();
+    onDataCleared?.();
     onSaved();
     onClose();
   };
@@ -224,17 +233,17 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
             )}
           </div>
 
-          {/* 数据重置 */}
-          <div className="flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+          {/* 数据清理 */}
+          <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
             <span className="text-[11px] text-slate-400 dark:text-slate-500">
-              训练数据保存在本机，可前往数据统计页导出备份
+              清空训练记录与体重，保留动作库和模板
             </span>
             <button
               type="button"
-              onClick={handleResetDemo}
+              onClick={handleClearRecords}
               className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
             >
-              <RotateCcw className="h-3 w-3" /> 重置示例
+              <RotateCcw className="h-3 w-3" /> 清空数据
             </button>
           </div>
         </div>

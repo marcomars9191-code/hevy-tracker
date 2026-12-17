@@ -164,8 +164,12 @@ export const workoutApi = {
     };
   },
 
-  resetLocalDemoData: (): void => {
-    localDb.resetToSeed();
+  clearLocalRecords: (): void => {
+    localDb.clearRecords();
+  },
+
+  resetLocalData: (): void => {
+    localDb.resetToClean();
   },
 
   // 动作库

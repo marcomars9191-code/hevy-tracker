@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Check,
   Plus,
@@ -48,7 +48,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [blocks, setBlocks] = useState<ActiveExerciseBlock[]>([]);
   const [showPicker, setShowPicker] = useState(false);
-  const [restLeft, setRestLeft] = useState(0);
+  const [restEndTimeMs, setRestEndTimeMs] = useState<number | null>(null);
   const [restTotal, setRestTotal] = useState(90);
   const [submitting, setSubmitting] = useState(false);
 
@@ -81,7 +81,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             reps: prev ? prev.reps : 10,
             rpe: prev?.rpe ?? 8,
             completed: false,
-            previousText: prev ? `${prev.weightKg}kg × ${prev.reps}` : '—'
+            previousText: prev ? `${prev.weightKg}×${prev.reps}` : '—'
           };
         });
 
@@ -114,7 +114,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         reps: prev ? prev.reps : 10,
         rpe: 8,
         completed: false,
-        previousText: prev ? `${prev.weightKg}kg × ${prev.reps}` : '—'
+        previousText: prev ? `${prev.weightKg}×${prev.reps}` : '—'
       })
     );
 
@@ -124,23 +124,43 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     ]);
   };
 
+  const startRestTimer = useCallback((seconds: number) => {
+    const duration = Math.max(15, seconds || 90);
+    setRestTotal(duration);
+    setRestEndTimeMs(Date.now() + duration * 1000);
+  }, []);
+
+  const handleAdjustRest = useCallback((deltaSeconds: number) => {
+    setRestEndTimeMs((prev) => {
+      if (!prev) return null;
+      const next = prev + deltaSeconds * 1000;
+      if (next <= Date.now()) return null;
+      return next;
+    });
+    setRestTotal((prev) => Math.max(15, prev + deltaSeconds));
+  }, []);
+
+  const handleClearRest = useCallback(() => {
+    setRestEndTimeMs(null);
+  }, []);
+
   const updateSet = (
     blockIdx: number,
     setIdx: number,
     patch: Partial<WorkoutSetItem>
   ) => {
+    const targetBlock = blocks[blockIdx];
+    const targetSet = targetBlock?.sets[setIdx];
+    if (patch.completed === true && targetSet && !targetSet.completed) {
+      startRestTimer(targetBlock.restSeconds);
+    }
+
     setBlocks((prev) =>
       prev.map((b, bIdx) => {
         if (bIdx !== blockIdx) return b;
         const updatedSets = b.sets.map((s, sIdx) => {
           if (sIdx !== setIdx) return s;
-          const next = { ...s, ...patch };
-          // 勾选完成时触发组间休息倒计时
-          if (patch.completed === true && !s.completed) {
-            setRestTotal(b.restSeconds);
-            setRestLeft(b.restSeconds);
-          }
-          return next;
+          return { ...s, ...patch };
         });
         return { ...b, sets: updatedSets };
       })
@@ -219,7 +239,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       onFinish(saved);
     } catch (err) {
       console.error(err);
-      alert('保存训练记录失败，请检查后端服务是否启动');
+      alert('保存训练记录失败，请检查存储或后端服务状态');
     } finally {
       setSubmitting(false);
     }
@@ -234,27 +254,29 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-36">
       {/* 顶部实时状态栏 */}
-      <div className="sticky top-0 z-30 border-b border-slate-800 bg-[#0B0E14]/95 px-4 py-3 backdrop-blur">
+      <div className="sticky top-0 z-30 border-b border-slate-800 bg-[#0B0E14]/95 px-3 py-2.5 backdrop-blur">
         <div className="flex items-center justify-between gap-2">
           <button
             onClick={onCancel}
-            className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-500/10"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-500/10"
           >
-            <XCircle className="h-4 w-4" /> 放弃
+            <XCircle className="h-4 w-4 shrink-0" /> 放弃
           </button>
-          <div className="flex items-center gap-4 text-xs">
-            <span className="flex items-center gap-1 font-mono text-slate-300">
+          <div className="flex min-w-0 items-center gap-2.5 text-[11px] sm:gap-4 sm:text-xs">
+            <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-slate-300">
               <Clock className="h-3.5 w-3.5 text-blue-400" /> {formatClock(elapsedSeconds)}
             </span>
-            <span className="font-semibold text-emerald-400">
-              容量 {liveVolume.toFixed(0)} kg
+            <span className="shrink-0 whitespace-nowrap font-semibold text-emerald-400">
+              {liveVolume.toFixed(0)} kg
             </span>
-            <span className="text-slate-400">已完成 {completedSets.length} 组</span>
+            <span className="shrink-0 whitespace-nowrap text-slate-400">
+              {completedSets.length} 组
+            </span>
           </div>
           <button
             disabled={submitting}
             onClick={handleFinishWorkout}
-            className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50"
           >
             {submitting ? '保存中...' : '完成训练'}
           </button>
@@ -280,17 +302,17 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       </div>
 
       {/* 动作组数记录卡片列表 */}
-      <div className="space-y-4 px-4">
+      <div className="space-y-4 px-3 sm:px-4">
         {blocks.map((block, bIdx) => (
           <div
             key={`${block.exercise.id}-${bIdx}`}
-            className="rounded-2xl border border-slate-800 bg-[#131822] p-4 shadow-sm"
+            className="rounded-2xl border border-slate-800 bg-[#131822] p-3 shadow-sm sm:p-4"
           >
-            <div className="mb-3 flex items-start justify-between">
-              <div>
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div className="min-w-0">
                 <h3 className="flex items-center gap-2 text-base font-bold text-blue-400">
-                  <Dumbbell className="h-4 w-4" />
-                  {block.exercise.name}
+                  <Dumbbell className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{block.exercise.name}</span>
                 </h3>
                 {block.exercise.notes && (
                   <p className="mt-0.5 text-xs text-slate-400">{block.exercise.notes}</p>
@@ -298,7 +320,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               </div>
               <button
                 onClick={() => removeBlock(bIdx)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
                 title="移除动作"
               >
                 <Trash2 className="h-4 w-4" />
@@ -306,13 +328,13 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             </div>
 
             {/* 表头 */}
-            <div className="grid grid-cols-12 items-center gap-1.5 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              <div className="col-span-2">组别</div>
-              <div className="col-span-3">上次记录</div>
-              <div className="col-span-2">重量(kg)</div>
-              <div className="col-span-2">次数</div>
-              <div className="col-span-1">RPE</div>
-              <div className="col-span-2">完成</div>
+            <div className="grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div>组别</div>
+              <div>上次</div>
+              <div>重量</div>
+              <div>次数</div>
+              <div>RPE</div>
+              <div>完成</div>
             </div>
 
             {/* 各组明细 */}
@@ -322,23 +344,24 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                 return (
                   <div
                     key={sIdx}
-                    className={`grid grid-cols-12 items-center gap-1.5 rounded-xl px-1 py-1.5 transition ${
+                    className={`grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 rounded-xl px-1 py-1.5 transition ${
                       s.completed ? 'bg-emerald-500/15' : 'bg-[#0B0E14]/60'
                     }`}
                   >
-                    <div className="col-span-2 flex justify-center">
+                    <div className="flex justify-center">
                       <button
+                        type="button"
                         onClick={() => cycleSetType(bIdx, sIdx, s.setType)}
                         title={`点击切换组类型（当前：${badge.label}）`}
-                        className={`rounded-md border px-2 py-1 text-xs font-bold ${badge.color}`}
+                        className={`flex h-7 w-7 items-center justify-center rounded-md border text-xs font-bold ${badge.color}`}
                       >
                         {s.setType === 'NORMAL' ? s.setOrder : badge.short}
                       </button>
                     </div>
-                    <div className="col-span-3 text-center font-mono text-xs text-slate-400">
+                    <div className="truncate text-center font-mono text-[11px] text-slate-400">
                       {s.previousText || '—'}
                     </div>
-                    <div className="col-span-2">
+                    <div>
                       <input
                         type="number"
                         step="0.5"
@@ -346,20 +369,20 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                         onChange={(e) =>
                           updateSet(bIdx, sIdx, { weightKg: parseFloat(e.target.value) || 0 })
                         }
-                        className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] py-1 text-center font-mono text-sm font-semibold text-white focus:border-blue-500 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-white focus:border-blue-500 focus:outline-none sm:text-sm"
                       />
                     </div>
-                    <div className="col-span-2">
+                    <div>
                       <input
                         type="number"
                         value={s.reps}
                         onChange={(e) =>
                           updateSet(bIdx, sIdx, { reps: parseInt(e.target.value, 10) || 0 })
                         }
-                        className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] py-1 text-center font-mono text-sm font-semibold text-white focus:border-blue-500 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-white focus:border-blue-500 focus:outline-none sm:text-sm"
                       />
                     </div>
-                    <div className="col-span-1">
+                    <div>
                       <input
                         type="number"
                         step="0.5"
@@ -371,13 +394,14 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                             rpe: e.target.value ? parseFloat(e.target.value) : undefined
                           })
                         }
-                        className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] py-1 text-center font-mono text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-700/80 bg-[#1B2230] px-1 py-1 text-center font-mono text-xs font-semibold text-slate-100 focus:border-blue-500 focus:outline-none"
                       />
                     </div>
-                    <div className="col-span-2 flex justify-center">
+                    <div className="flex justify-center">
                       <button
+                        type="button"
                         onClick={() => updateSet(bIdx, sIdx, { completed: !s.completed })}
-                        className={`flex h-8 w-10 items-center justify-center rounded-lg transition ${
+                        className={`flex h-8 w-9 items-center justify-center rounded-lg transition ${
                           s.completed
                             ? 'bg-emerald-500 text-slate-950 shadow'
                             : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
@@ -392,6 +416,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             </div>
 
             <button
+              type="button"
               onClick={() => addSetToBlock(bIdx)}
               className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-700 py-1.5 text-xs font-medium text-slate-300 hover:border-blue-500 hover:text-blue-400"
             >
@@ -401,6 +426,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         ))}
 
         <button
+          type="button"
           onClick={() => setShowPicker(true)}
           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600/15 py-3.5 text-sm font-semibold text-blue-400 ring-1 ring-blue-500/30 hover:bg-blue-600/25"
         >
@@ -422,14 +448,11 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       )}
 
       <RestTimerBar
-        secondsLeft={restLeft}
+        endTimeMs={restEndTimeMs}
         totalSeconds={restTotal}
-        onTick={() => setRestLeft((prev) => Math.max(0, prev - 1))}
-        onAdjust={(delta) => {
-          setRestLeft((prev) => Math.max(0, prev + delta));
-          setRestTotal((prev) => Math.max(15, prev + delta));
-        }}
-        onSkip={() => setRestLeft(0)}
+        onAdjust={handleAdjustRest}
+        onSkip={handleClearRest}
+        onComplete={handleClearRest}
       />
     </div>
   );

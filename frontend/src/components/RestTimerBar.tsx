@@ -1,72 +1,91 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Timer, Plus, Minus, SkipForward } from 'lucide-react';
 
 interface RestTimerBarProps {
-  secondsLeft: number;
+  endTimeMs: number | null;
   totalSeconds: number;
-  onTick: () => void;
-  onAdjust: (delta: number) => void;
+  onAdjust: (deltaSeconds: number) => void;
   onSkip: () => void;
+  onComplete: () => void;
 }
 
 export const RestTimerBar: React.FC<RestTimerBarProps> = ({
-  secondsLeft,
+  endTimeMs,
   totalSeconds,
-  onTick,
   onAdjust,
-  onSkip
+  onSkip,
+  onComplete
 }) => {
-  useEffect(() => {
-    if (secondsLeft <= 0) return;
-    const timer = window.setInterval(() => {
-      onTick();
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [secondsLeft, onTick]);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
-  if (secondsLeft <= 0) return null;
+  useEffect(() => {
+    if (!endTimeMs) {
+      setSecondsLeft(0);
+      return;
+    }
+
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((endTimeMs - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining <= 0) {
+        onCompleteRef.current();
+      }
+    };
+
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 250);
+    return () => window.clearInterval(timer);
+  }, [endTimeMs]);
+
+  if (!endTimeMs || secondsLeft <= 0) return null;
 
   const mins = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
   const pct = Math.min(100, Math.max(0, (secondsLeft / Math.max(1, totalSeconds)) * 100));
 
   return (
-    <div className="fixed bottom-16 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
+    <div className="fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
       <div className="overflow-hidden rounded-2xl border border-blue-500/40 bg-[#131822]/95 shadow-2xl backdrop-blur">
         <div className="h-1 w-full bg-slate-800">
           <div
-            className="h-full bg-blue-500 transition-all duration-500"
+            className="h-full bg-blue-500 transition-all duration-300"
             style={{ width: `${pct}%` }}
           />
         </div>
-        <div className="flex items-center justify-between px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <Timer className="h-5 w-5 animate-pulse text-blue-400" />
-            <div>
-              <div className="text-[11px] uppercase tracking-wider text-slate-400">组间休息倒计时</div>
-              <div className="font-mono text-xl font-bold text-white">
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Timer className="h-5 w-5 shrink-0 animate-pulse text-blue-400" />
+            <div className="min-w-0">
+              <div className="whitespace-nowrap text-[11px] text-slate-400">组间休息</div>
+              <div className="font-mono text-xl font-bold leading-tight text-white">
                 {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
+              type="button"
               onClick={() => onAdjust(-15)}
-              className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
-              <Minus className="h-3.5 w-3.5" /> 15s
+              <Minus className="h-3 w-3" /> 15s
             </button>
             <button
+              type="button"
               onClick={() => onAdjust(15)}
-              className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
             >
-              <Plus className="h-3.5 w-3.5" /> 15s
+              <Plus className="h-3 w-3" /> 15s
             </button>
             <button
+              type="button"
               onClick={onSkip}
-              className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
             >
-              跳过 <SkipForward className="h-3.5 w-3.5" />
+              <span>跳过</span>
+              <SkipForward className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>

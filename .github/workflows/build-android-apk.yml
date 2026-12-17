@@ -109,6 +109,8 @@ jobs:
               manifest = f.read()
           if "android:usesCleartextTraffic" not in manifest:
               manifest = manifest.replace("<application", '<application\n        android:usesCleartextTraffic="true"', 1)
+          if "android.permission.VIBRATE" not in manifest:
+              manifest = manifest.replace("<application", '<uses-permission android:name="android.permission.VIBRATE" />\n    <application', 1)
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(manifest)
 

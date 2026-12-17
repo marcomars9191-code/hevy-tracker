@@ -24,7 +24,7 @@ const STATUS_META: Record<
   LOW: {
     badge: '容量偏低',
     text: 'text-amber-700 bg-amber-50 border-amber-200',
-    barColor: 'bg-amber-400'
+    barColor: 'bg-amber-500'
   },
   MAINTENANCE: {
     badge: '维持/起步',
@@ -59,7 +59,7 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
   const hasHighFatigue = muscles.some((m) => m.status === 'HIGH');
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
+    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
@@ -100,7 +100,7 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
       <div className="h-60 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <RadarChart cx="50%" cy="50%" outerRadius="74%" data={muscles}>
-            <PolarGrid stroke="#CBD5E1" />
+            <PolarGrid stroke="#E2E8F0" />
             <PolarAngleAxis
               dataKey="label"
               tick={{ fill: '#334155', fontSize: 12, fontWeight: 600 }}
@@ -108,16 +108,17 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
             <PolarRadiusAxis
               angle={30}
               domain={[0, maxVal]}
-              tick={{ fill: '#64748B', fontSize: 10 }}
+              tick={{ fill: '#94A3B8', fontSize: 10 }}
               axisLine={false}
             />
             <Tooltip
               contentStyle={{
                 backgroundColor: '#FFFFFF',
                 borderColor: '#E2E8F0',
-                color: '#0F172A',
                 borderRadius: 12,
-                fontSize: 12
+                color: '#0F172A',
+                fontSize: 12,
+                boxShadow: '0 10px 15px -3px rgba(15, 23, 42, 0.08)'
               }}
               formatter={(value: number) => [`${value} 组/周`, '周均有效组']}
             />
@@ -166,7 +167,7 @@ export const MuscleRadarCard: React.FC<MuscleRadarCardProps> = ({ refreshSignal 
           return (
             <div
               key={m.muscleGroup}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5"
+              className="rounded-xl border border-slate-100 bg-slate-50 p-2.5"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">

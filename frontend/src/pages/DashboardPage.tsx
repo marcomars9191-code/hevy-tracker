@@ -39,6 +39,15 @@ interface DashboardPageProps {
   onRefreshMetrics: () => void;
 }
 
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: '#FFFFFF',
+  borderColor: '#E2E8F0',
+  borderRadius: 12,
+  color: '#0F172A',
+  fontSize: 12,
+  boxShadow: '0 10px 15px -3px rgba(15, 23, 42, 0.08)'
+};
+
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   stats,
   sessions,
@@ -53,7 +62,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [weightInput, setWeightInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
 
-  // 备份导入/导出状态
   const [importMode, setImportMode] = useState<'MERGE' | 'OVERWRITE'>('MERGE');
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<ImportSummary | null>(null);
@@ -204,15 +212,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
               <XAxis dataKey="date" stroke="#64748B" fontSize={11} />
               <YAxis stroke="#64748B" fontSize={11} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#FFFFFF',
-                  borderColor: '#E2E8F0',
-                  color: '#0F172A',
-                  borderRadius: 12,
-                  fontSize: 12
-                }}
-              />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               <Bar dataKey="volume" name="总容量 (kg)" fill="#2563EB" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -245,15 +245,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                 <XAxis dataKey="date" stroke="#64748B" fontSize={11} />
                 <YAxis stroke="#64748B" fontSize={11} domain={['auto', 'auto']} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    borderColor: '#E2E8F0',
-                    color: '#0F172A',
-                    borderRadius: 12,
-                    fontSize: 12
-                  }}
-                />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Line
                   type="monotone"
                   dataKey="max1rm"
@@ -273,13 +265,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       </div>
 
       {/* 体重追踪 */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
             <Scale className="h-4 w-4 text-sky-600" /> 体重变化追踪 (kg)
           </span>
           {bodyMetrics.length > 0 && (
-            <span className="font-mono text-xs font-medium text-sky-600">
+            <span className="font-mono text-xs font-semibold text-sky-600">
               最新：{bodyMetrics[bodyMetrics.length - 1].weightKg} kg
             </span>
           )}
@@ -300,11 +292,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
             placeholder="备注（如：晨起空腹）"
-            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
           />
           <button
             type="submit"
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-sky-600/20 hover:bg-sky-700"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-sky-700"
           >
             <Plus className="h-3.5 w-3.5" /> 记录
           </button>
@@ -316,15 +308,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
               <XAxis dataKey="recordDate" stroke="#64748B" fontSize={10} />
               <YAxis stroke="#64748B" fontSize={11} domain={['dataMin - 1', 'dataMax + 1']} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#FFFFFF',
-                  borderColor: '#E2E8F0',
-                  color: '#0F172A',
-                  borderRadius: 12,
-                  fontSize: 12
-                }}
-              />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               <Line
                 type="monotone"
                 dataKey="weightKg"
@@ -338,8 +322,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </div>
 
-      {/* 数据备份与迁移（JSON / CSV 一键导出与导入恢复） */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+      {/* 数据备份与迁移 */}
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">数据备份与恢复 (JSON / CSV)</h2>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -393,9 +377,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               haptics.light();
               fileInputRef.current?.click();
             }}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-200 disabled:opacity-50"
           >
-            <Upload className="h-3.5 w-3.5 text-amber-400" />
+            <Upload className="h-3.5 w-3.5 text-amber-600" />
             {importing ? '正在恢复...' : '选择 JSON 备份恢复'}
           </button>
         </div>
@@ -423,15 +407,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           return (
             <div
               key={s.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2"
+              className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
             >
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2 font-bold text-slate-900">
                     {s.name}
                     {prCount > 0 && (
-                      <span className="flex items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
-                        <Trophy className="h-3 w-3 text-amber-500" /> {prCount} PR
+                      <span className="flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                        <Trophy className="h-3 w-3" /> {prCount} PR
                       </span>
                     )}
                   </div>

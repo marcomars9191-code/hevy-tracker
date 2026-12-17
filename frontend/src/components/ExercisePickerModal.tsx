@@ -24,9 +24,9 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
   });
 
   return (
-    <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+    <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4">
       <div className="animate-slide-up flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
           <h3 className="text-base font-semibold text-slate-900">选择训练动作</h3>
           <button
             onClick={() => {
@@ -39,7 +39,7 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-3 border-b border-slate-200 p-4">
+        <div className="space-y-3 border-b border-slate-100 p-4">
           <div className="relative">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
@@ -61,7 +61,7 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${
                   group === g
                     ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 {MUSCLE_GROUP_LABELS[g]}

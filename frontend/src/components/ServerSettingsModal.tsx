@@ -99,9 +99,9 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
   };
 
   return (
-    <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm">
+    <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
       <div className="animate-modal-pop max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
           <div className="flex items-center gap-2">
             {mode === 'LOCAL' ? (
               <Smartphone className="h-4 w-4 text-emerald-600" />
@@ -252,7 +252,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
             保存设置并刷新数据
           </button>
 
-          <div className="flex items-center justify-between border-t border-slate-200 pt-3">
+          <div className="flex items-center justify-between border-t border-slate-100 pt-3">
             <div className="text-xs text-slate-500">
               当前版本：<span className="font-mono text-slate-800">v{APP_VERSION_NAME} ({APP_VERSION_CODE})</span>
             </div>
@@ -260,7 +260,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
               type="button"
               disabled={checkingUpdate}
               onClick={handleCheckUpdate}
-              className="flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
               检查更新

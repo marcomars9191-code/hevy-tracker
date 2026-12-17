@@ -79,13 +79,11 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   const [restFinishedBanner, setRestFinishedBanner] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // 防止模板异步加载前用空数组覆盖有效草稿
   const [isReadyToPersist, setIsReadyToPersist] = useState<boolean>(
     Boolean(initialDraft || !routine)
   );
   const effectiveRoutineId = initialDraft?.routineId ?? routine?.id;
 
-  // 基于真实开始时间戳计算训练时长，即使被杀后台重开也不会丢时间
   useEffect(() => {
     const syncElapsed = () => {
       setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)));
@@ -95,7 +93,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     return () => window.clearInterval(id);
   }, [startedAtMs]);
 
-  // 仅在新开模板训练（无草稿）时从模板初始化动作与历史上次记录
   useEffect(() => {
     if (initialDraft || !routine) return;
     let cancelled = false;
@@ -142,7 +139,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     };
   }, [routine, initialDraft]);
 
-  // 自动持久化进行中训练草稿到 localStorage
   const latestDraftRef = useRef({
     routineId: effectiveRoutineId,
     workoutName,
@@ -179,7 +175,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     isMinimized
   ]);
 
-  // 切后台 / 即将卸载页面时强制兜底落盘一次
   useEffect(() => {
     if (!isReadyToPersist) return;
     const flushDraft = () => {
@@ -204,7 +199,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     0
   );
 
-  // 实时同步训练摘要给底部悬浮胶囊
   useEffect(() => {
     const restSecondsLeft = restEndTimeMs
       ? Math.max(0, Math.ceil((restEndTimeMs - Date.now()) / 1000))
@@ -399,12 +393,12 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-40 overflow-y-auto bg-[#F8FAFC] ${
+      className={`fixed inset-0 z-40 overflow-y-auto bg-slate-50 ${
         isMinimized ? 'hidden' : 'animate-slide-up block'
       }`}
     >
       <div className="mx-auto max-w-2xl space-y-4 pb-36">
-        {/* 顶部实时状态栏：左侧向下收起胶囊、中间实时数据、右侧完成训练 */}
+        {/* 顶部实时状态栏 */}
         <div className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur">
           <div className="flex items-center justify-between gap-2">
             <button
@@ -413,7 +407,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                 haptics.light();
                 onMinimize();
               }}
-              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
+              className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
               title="收起到底部胶囊，随时点击恢复"
             >
               <ChevronDown className="h-4 w-4 shrink-0 text-blue-600" /> 收起
@@ -578,7 +572,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               <button
                 type="button"
                 onClick={() => addSetToBlock(bIdx)}
-                className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 py-1.5 text-xs font-medium text-slate-600 hover:border-blue-500 hover:text-blue-600"
+                className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 py-1.5 text-xs font-medium text-slate-600 hover:border-blue-400 hover:text-blue-600"
               >
                 <Plus className="h-3.5 w-3.5" /> 添加一组
               </button>
@@ -596,7 +590,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             <Plus className="h-4 w-4" /> 添加训练动作
           </button>
 
-          {/* 放弃训练移至底部（Hevy 原生防误触交互） */}
+          {/* 放弃训练移至底部 */}
           <button
             type="button"
             onClick={handleDiscardWorkout}
@@ -605,7 +599,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             <XCircle className="h-4 w-4" /> 放弃本次训练
           </button>
 
-          <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-slate-500">
+          <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-slate-400">
             <Award className="h-3.5 w-3.5 text-amber-500" />
             <span>每组记录自动本地暂存，切后台或误关 App 重新打开仍可无缝续练</span>
           </div>
@@ -622,7 +616,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         {/* 休息结束瞬时视觉提醒条 */}
         {restFinishedBanner && !isMinimized && (
           <div className="animate-slide-up fixed bottom-4 left-0 right-0 z-40 mx-auto max-w-2xl px-3">
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/40 bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-xl backdrop-blur">
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500 bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-xl">
               <BellRing className="h-4 w-4 animate-bounce" />
               <span>组间休息结束，准备开始下一组！</span>
             </div>
@@ -630,7 +624,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         )}
       </div>
 
-      {/* 组间倒计时组件常驻挂载，即使训练页收起成胶囊也能在归零时响铃+震动 */}
       <RestTimerBar
         endTimeMs={restEndTimeMs}
         totalSeconds={restTotal}

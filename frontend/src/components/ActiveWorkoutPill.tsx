@@ -65,12 +65,12 @@ export const ActiveWorkoutPill: React.FC<ActiveWorkoutPillProps> = ({
 
         <div className="flex shrink-0 items-center gap-2">
           {isResting && (
-            <span className="flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-mono text-xs font-bold text-blue-600 ring-1 ring-blue-200">
+            <span className="flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-mono text-xs font-bold text-blue-700 ring-1 ring-blue-200">
               <Timer className="h-3.5 w-3.5 animate-pulse" />
               {formatClock(summary.restSecondsLeft)}
             </span>
           )}
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-700">
+          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-600">
             <ChevronUp className="h-4 w-4" />
           </div>
         </div>

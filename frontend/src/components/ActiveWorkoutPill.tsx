@@ -52,7 +52,7 @@ export const ActiveWorkoutPill: React.FC<ActiveWorkoutPillProps> = ({
               {summary.name || '训练进行中'}
             </div>
             <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500">
-              <span className="font-mono text-slate-700">
+              <span className="font-mono font-medium text-slate-700">
                 {formatClock(summary.elapsedSeconds)}
               </span>
               <span>·</span>
@@ -65,7 +65,7 @@ export const ActiveWorkoutPill: React.FC<ActiveWorkoutPillProps> = ({
 
         <div className="flex shrink-0 items-center gap-2">
           {isResting && (
-            <span className="flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-mono text-xs font-bold text-blue-700 ring-1 ring-blue-200">
+            <span className="flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-mono text-xs font-bold text-blue-600 ring-1 ring-blue-200">
               <Timer className="h-3.5 w-3.5 animate-pulse" />
               {formatClock(summary.restSecondsLeft)}
             </span>

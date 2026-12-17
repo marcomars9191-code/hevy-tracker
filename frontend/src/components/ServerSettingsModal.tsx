@@ -227,7 +227,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
                   {testResult.ok ? (
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   ) : (
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
                   )}
                   <span>{testResult.msg}</span>
                 </div>
@@ -254,13 +254,13 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
 
           <div className="flex items-center justify-between border-t border-slate-100 pt-3">
             <div className="text-xs text-slate-500">
-              当前版本：<span className="font-mono text-slate-800">v{APP_VERSION_NAME} ({APP_VERSION_CODE})</span>
+              当前版本：<span className="font-mono font-medium text-slate-800">v{APP_VERSION_NAME} ({APP_VERSION_CODE})</span>
             </div>
             <button
               type="button"
               disabled={checkingUpdate}
               onClick={handleCheckUpdate}
-              className="flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-100 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
               检查更新

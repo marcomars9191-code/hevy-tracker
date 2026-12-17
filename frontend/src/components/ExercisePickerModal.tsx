@@ -60,8 +60,8 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
                 }}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${
                   group === g
-                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
-                    : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 {MUSCLE_GROUP_LABELS[g]}

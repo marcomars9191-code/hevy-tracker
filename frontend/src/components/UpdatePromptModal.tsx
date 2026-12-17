@@ -25,7 +25,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
   return (
     <div className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
       <div className="animate-modal-pop w-full max-w-sm overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 bg-blue-50 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-blue-100 bg-blue-50 px-4 py-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-blue-600" />
             <h3 className="text-sm font-bold text-slate-900">发现新版本，是否更新？</h3>
@@ -36,7 +36,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
                 haptics.light();
                 onDismiss();
               }}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+              className="rounded-lg p-1 text-slate-400 hover:bg-blue-100 hover:text-slate-700"
               aria-label="关闭更新提示"
             >
               <X className="h-4 w-4" />
@@ -54,7 +54,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
 
           <div className="space-y-1">
             <div className="text-xs font-semibold text-slate-700">更新内容：</div>
-            <p className="whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
+            <p className="whitespace-pre-line rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
               {versionInfo.releaseNotes || '包含功能优化与问题修复，建议及时更新。'}
             </p>
           </div>

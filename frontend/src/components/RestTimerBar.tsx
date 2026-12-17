@@ -99,7 +99,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
                   onClick={toggleSound}
                   title={soundOn ? '关闭提示音' : '开启提示音'}
                   className={`rounded p-0.5 transition ${
-                    soundOn ? 'text-blue-600 hover:bg-slate-100' : 'text-slate-400 hover:bg-slate-100'
+                    soundOn ? 'text-blue-600 hover:bg-blue-50' : 'text-slate-400 hover:bg-slate-100'
                   }`}
                 >
                   {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
@@ -109,7 +109,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
                   onClick={toggleVibrate}
                   title={vibrateOn ? '关闭震动提醒' : '开启震动提醒'}
                   className={`rounded p-0.5 transition ${
-                    vibrateOn ? 'text-emerald-600 hover:bg-slate-100' : 'text-slate-400 hover:bg-slate-100'
+                    vibrateOn ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-400 hover:bg-slate-100'
                   }`}
                 >
                   <Vibrate className="h-3.5 w-3.5" />

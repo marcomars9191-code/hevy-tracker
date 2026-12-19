@@ -2,6 +2,46 @@ export type MuscleGroup = 'ALL' | 'CHEST' | 'BACK' | 'SHOULDERS' | 'LEGS' | 'ARM
 export type SetType = 'WARMUP' | 'NORMAL' | 'DROP' | 'FAILURE';
 export type VolumeStatus = 'LOW' | 'MAINTENANCE' | 'OPTIMAL' | 'HIGH';
 
+/** 精细解剖肌群标识（用于正面/背面人体肌群图高亮） */
+export type MuscleId =
+  | 'chest'
+  | 'shoulders'
+  | 'rear_delts'
+  | 'traps'
+  | 'upper_back'
+  | 'lats'
+  | 'lower_back'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'abs'
+  | 'obliques'
+  | 'glutes'
+  | 'quads'
+  | 'hamstrings'
+  | 'adductors'
+  | 'calves';
+
+export const ANATOMY_MUSCLE_LABELS: Record<MuscleId, string> = {
+  chest: '胸大肌',
+  shoulders: '三角肌前/中束',
+  rear_delts: '三角肌后束',
+  traps: '斜方肌',
+  upper_back: '中上背/菱形肌',
+  lats: '背阔肌',
+  lower_back: '下背/竖脊肌',
+  biceps: '肱二头肌',
+  triceps: '肱三头肌',
+  forearms: '前臂肌群',
+  abs: '腹直肌',
+  obliques: '腹斜肌',
+  glutes: '臀大肌',
+  quads: '股四头肌',
+  hamstrings: '腘绳肌',
+  adductors: '大腿内收肌',
+  calves: '小腿肌群'
+};
+
 export interface Exercise {
   id: number;
   name: string;
@@ -9,6 +49,22 @@ export interface Exercise {
   equipment: string;
   isCustom: boolean;
   notes?: string;
+  /** exercises-dataset 中的原始 ID（如 0025-EIeI8Vf） */
+  datasetId?: string;
+  /** 动作静态示意图 URL（180x180 缩略图） */
+  imageUrl?: string;
+  /** 动作动态 GIF 示范 URL */
+  gifUrl?: string;
+  /** 主要训练肌群（深色高亮） */
+  primaryMuscles?: MuscleId[];
+  /** 辅助/协同肌群（浅色高亮） */
+  secondaryMuscles?: MuscleId[];
+  /** 分步训练方法 */
+  instructions?: string[];
+  /** 注意事项与常见错误 */
+  tips?: string[];
+  /** 媒体与数据来源标注 */
+  attribution?: string;
 }
 
 export interface RoutineExercise {

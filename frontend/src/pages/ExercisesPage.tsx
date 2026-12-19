@@ -1,191 +1,333 @@
-import React, { useState } from 'react';
-import { Search, Plus, Dumbbell } from 'lucide-react';
-import { Exercise, MUSCLE_GROUP_LABELS, MuscleGroup } from '../types/workout';
-import { workoutApi } from '../api/client';
-import { haptics } from '../utils/haptics';
+import React, { useMemo, useState } from 'react';
+import {
+  Search,
+  Plus,
+  ChevronRight,
+  Database,
+  BookOpen,
+  X
+} from 'lucide-react';
+import {
+  ANATOMY_MUSCLE_LABELS,
+  Exercise,
+  MUSCLE_GROUP_LABELS,
+  MuscleGroup
+} from '../types/workout';
+import { api } from '../api/client';
+import { hapticLight, hapticSuccess } from '../utils/haptics';
+import { ExerciseMediaThumb } from '../components/ExerciseMediaThumb';
+import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
+import { DatasetImportModal } from '../components/DatasetImportModal';
 
 interface ExercisesPageProps {
   exercises: Exercise[];
-  onRefresh: () => void;
+  onRefresh: () => Promise<void>;
 }
+
+const GROUPS: MuscleGroup[] = ['ALL', 'CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'ARMS', 'CORE'];
 
 export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefresh }) => {
   const [group, setGroup] = useState<MuscleGroup>('ALL');
-  const [keyword, setKeyword] = useState('');
-  const [showAdd, setShowAdd] = useState(false);
+  const [query, setQuery] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
+  const [showDatasetModal, setShowDatasetModal] = useState(false);
 
-  const [newName, setNewName] = useState('');
-  const [newGroup, setNewGroup] = useState<Exclude<MuscleGroup, 'ALL'>>('BACK');
-  const [newEquip, setNewEquip] = useState('DUMBBELL');
-  const [newNotes, setNewNotes] = useState('');
+  // 自定义动作表单状态
+  const [name, setName] = useState('');
+  const [muscleGroup, setMuscleGroup] = useState<Exclude<MuscleGroup, 'ALL'>>('CHEST');
+  const [equipment, setEquipment] = useState('DUMBBELL');
+  const [notes, setNotes] = useState('');
+  const [instructionsText, setInstructionsText] = useState('');
+  const [tipsText, setTipsText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const filtered = exercises.filter((ex) => {
-    const matchG = group === 'ALL' || ex.muscleGroup === group;
-    const matchK = !keyword.trim() || ex.name.toLowerCase().includes(keyword.trim().toLowerCase());
-    return matchG && matchK;
-  });
+  const filtered = useMemo(() => {
+    return exercises.filter((ex) => {
+      if (group !== 'ALL' && ex.muscleGroup !== group) return false;
+      if (query.trim()) {
+        const q = query.trim().toLowerCase();
+        const matchName = ex.name.toLowerCase().includes(q);
+        const matchEquip = ex.equipment.toLowerCase().includes(q);
+        const matchNotes = (ex.notes || '').toLowerCase().includes(q);
+        if (!matchName && !matchEquip && !matchNotes) return false;
+      }
+      return true;
+    });
+  }, [exercises, group, query]);
+
+  const withGifCount = useMemo(
+    () => exercises.filter((e) => Boolean(e.gifUrl || e.imageUrl)).length,
+    [exercises]
+  );
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim()) {
-      haptics.warning();
-      return;
-    }
+    if (!name.trim()) return;
+    setSubmitting(true);
     try {
-      await workoutApi.createExercise({
-        name: newName.trim(),
-        muscleGroup: newGroup,
-        equipment: newEquip,
-        notes: newNotes.trim() || undefined
+      await api.createExercise({
+        name: name.trim(),
+        muscleGroup,
+        equipment,
+        notes: notes.trim(),
+        instructions: instructionsText
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+        tips: tipsText
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean)
       });
-      haptics.success();
-      setNewName('');
-      setNewNotes('');
-      setShowAdd(false);
-      onRefresh();
-    } catch {
-      haptics.warning();
-      alert('动作创建失败（可能名称已存在）');
+      setName('');
+      setNotes('');
+      setInstructionsText('');
+      setTipsText('');
+      setShowCreate(false);
+      await onRefresh();
+      hapticSuccess();
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="animate-tab-enter mx-auto max-w-2xl space-y-4 p-4 pb-24">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-            动作库 ({exercises.length})
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            按肌群与器械检索，或添加你的专属康复/孤立动作
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">动作库</h1>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            共 {exercises.length} 个动作 · 已配图 {withGifCount} 个 · 点击任意动作查看图解与肌群图
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            haptics.light();
-            setShowAdd((v) => !v);
-          }}
-          className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" /> 自定义动作
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => {
+              hapticLight();
+              setShowDatasetModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 transition active:scale-[0.97] dark:border-brand-500/30 dark:bg-brand-500/15 dark:text-brand-300"
+          >
+            <Database className="h-3.5 w-3.5" />
+            在线图库
+          </button>
+          <button
+            onClick={() => {
+              hapticLight();
+              setShowCreate((v) => !v);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.97]"
+          >
+            {showCreate ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+            {showCreate ? '收起' : '自定义'}
+          </button>
+        </div>
       </div>
 
-      {showAdd && (
+      {/* 新增自定义动作 */}
+      {showCreate && (
         <form
           onSubmit={handleCreate}
-          className="animate-modal-pop space-y-3 rounded-2xl border border-blue-200 bg-white p-4 shadow-sm dark:border-blue-500/40 dark:bg-[#131822]"
+          className="animate-fade-in space-y-3 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm dark:border-brand-500/20 dark:bg-[#131822]"
         >
-          <div className="text-sm font-semibold text-slate-900 dark:text-white">新增自定义动作</div>
+          <div className="text-sm font-bold text-slate-900 dark:text-slate-100">新增自定义动作</div>
           <input
-            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="动作名称，如：史密斯机上斜卧推"
             required
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="动作名称（如：靠墙天使 / 胸椎伸展）"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:placeholder-slate-500 dark:focus:bg-[#0B0E14]"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100 dark:focus:bg-[#0B0E14]"
           />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <select
-              value={newGroup}
-              onChange={(e) => setNewGroup(e.target.value as Exclude<MuscleGroup, 'ALL'>)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white"
+              value={muscleGroup}
+              onChange={(e) => setMuscleGroup(e.target.value as Exclude<MuscleGroup, 'ALL'>)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
             >
-              {(['CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'ARMS', 'CORE'] as const).map((g) => (
+              {GROUPS.filter((g) => g !== 'ALL').map((g) => (
                 <option key={g} value={g}>
                   {MUSCLE_GROUP_LABELS[g]}
                 </option>
               ))}
             </select>
             <select
-              value={newEquip}
-              onChange={(e) => setNewEquip(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white"
+              value={equipment}
+              onChange={(e) => setEquipment(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
             >
-              <option value="BARBELL">杠铃 (BARBELL)</option>
-              <option value="DUMBBELL">哑铃 (DUMBBELL)</option>
-              <option value="CABLE">绳索 (CABLE)</option>
-              <option value="MACHINE">固定器械 (MACHINE)</option>
-              <option value="BODYWEIGHT">自重 (BODYWEIGHT)</option>
+              <option value="BARBELL">BARBELL (杠铃)</option>
+              <option value="DUMBBELL">DUMBBELL (哑铃)</option>
+              <option value="CABLE">CABLE (绳索)</option>
+              <option value="MACHINE">MACHINE (器械)</option>
+              <option value="BODYWEIGHT">BODYWEIGHT (自重)</option>
             </select>
           </div>
           <input
-            type="text"
-            value={newNotes}
-            onChange={(e) => setNewNotes(e.target.value)}
-            placeholder="动作要点提示（可选）"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 placeholder-slate-400 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-300 dark:placeholder-slate-500"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="简短要点（选填）"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100 dark:focus:bg-[#0B0E14]"
           />
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-blue-600 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-          >
-            保存动作
-          </button>
+          <textarea
+            rows={2}
+            value={instructionsText}
+            onChange={(e) => setInstructionsText(e.target.value)}
+            placeholder="训练步骤（选填，每行一条）"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-brand-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100 dark:focus:bg-[#0B0E14]"
+          />
+          <textarea
+            rows={2}
+            value={tipsText}
+            onChange={(e) => setTipsText(e.target.value)}
+            placeholder="注意事项（选填，每行一条）"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-brand-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100 dark:focus:bg-[#0B0E14]"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCreate(false)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+            >
+              {submitting ? '保存中...' : '保存动作'}
+            </button>
+          </div>
         </form>
       )}
 
-      <div className="relative">
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-        <input
-          type="text"
-          value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
-          placeholder="搜索动作..."
-          className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-blue-500 focus:outline-none dark:border-slate-800 dark:bg-[#131822] dark:text-white dark:placeholder-slate-500"
-        />
+      {/* 搜索与肌群筛选 */}
+      <div className="space-y-2.5">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索动作名称、器械或备注..."
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm shadow-sm outline-none focus:border-brand-500 dark:border-slate-800 dark:bg-[#131822] dark:text-slate-100"
+          />
+        </div>
+
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {GROUPS.map((g) => (
+            <button
+              key={g}
+              onClick={() => {
+                hapticLight();
+                setGroup(g);
+              }}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                group === g
+                  ? 'bg-brand-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-[#131822] dark:text-slate-300 dark:ring-slate-800'
+              }`}
+            >
+              {MUSCLE_GROUP_LABELS[g]}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {(Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[]).map((g) => (
-          <button
-            key={g}
-            type="button"
-            onClick={() => {
-              haptics.light();
-              setGroup(g);
-            }}
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-              group === g
-                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
-                : 'border border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-slate-800 dark:bg-[#131822] dark:text-slate-400 dark:hover:text-white'
-            }`}
-          >
-            {MUSCLE_GROUP_LABELS[g]}
-          </button>
-        ))}
-      </div>
-
-      <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white px-4 shadow-sm dark:divide-slate-800/80 dark:border-slate-800 dark:bg-[#131822]">
-        {filtered.map((ex) => (
-          <div key={ex.id} className="flex items-center justify-between py-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-slate-800 dark:text-blue-400">
-                <Dumbbell className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  {ex.name}
-                  {ex.isCustom && (
-                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 ring-1 ring-blue-200 dark:bg-blue-500/20 dark:text-blue-300 dark:ring-0">
-                      自定义
+      {/* 动作列表（带示意图缩略图 + 肌群提示 + 点击打开详情） */}
+      <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-[#131822]">
+        {filtered.length === 0 ? (
+          <div className="px-4 py-10 text-center text-sm text-slate-400">没有匹配的动作</div>
+        ) : (
+          filtered.map((ex) => {
+            const primaryLabel = ex.primaryMuscles?.length
+              ? ex.primaryMuscles.map((m) => ANATOMY_MUSCLE_LABELS[m]).slice(0, 2).join(' · ')
+              : MUSCLE_GROUP_LABELS[ex.muscleGroup];
+            const hasGuide = Boolean(
+              (ex.instructions && ex.instructions.length > 0) ||
+              (ex.tips && ex.tips.length > 0)
+            );
+            return (
+              <button
+                key={ex.id}
+                type="button"
+                onClick={() => {
+                  hapticLight();
+                  setSelectedExercise(ex);
+                }}
+                className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition hover:bg-slate-50 active:bg-slate-100/80 dark:hover:bg-slate-800/50 dark:active:bg-slate-800"
+              >
+                <ExerciseMediaThumb
+                  imageUrl={ex.imageUrl}
+                  gifUrl={ex.gifUrl}
+                  name={ex.name}
+                  size="md"
+                  showGifBadge
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {ex.name}
                     </span>
+                    {ex.isCustom && (
+                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                        自定义
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="font-medium text-rose-600 dark:text-rose-400">
+                      {primaryLabel}
+                    </span>
+                    <span>·</span>
+                    <span>{ex.equipment}</span>
+                    {hasGuide && (
+                      <>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-0.5 text-brand-600 dark:text-brand-400">
+                          <BookOpen className="h-3 w-3" />
+                          含教程
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {ex.notes && (
+                    <p className="mt-0.5 truncate text-[11px] text-slate-400 dark:text-slate-500">
+                      {ex.notes}
+                    </p>
                   )}
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  {MUSCLE_GROUP_LABELS[ex.muscleGroup]} · {ex.equipment}
-                </div>
-                {ex.notes && (
-                  <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-                    {ex.notes}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        ))}
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
+              </button>
+            );
+          })
+        )}
       </div>
+
+      {/* 动作详情弹窗 */}
+      {selectedExercise && (
+        <ExerciseDetailModal
+          exercise={selectedExercise}
+          onClose={() => setSelectedExercise(null)}
+          onUpdated={async (updated) => {
+            setSelectedExercise(updated);
+            await onRefresh();
+          }}
+          onOpenDatasetSync={() => {
+            setSelectedExercise(null);
+            setShowDatasetModal(true);
+          }}
+        />
+      )}
+
+      {/* 在线 1,324 动作图库同步/导入弹窗 */}
+      {showDatasetModal && (
+        <DatasetImportModal
+          existingExercises={exercises}
+          onClose={() => setShowDatasetModal(false)}
+          onChanged={onRefresh}
+        />
+      )}
     </div>
   );
 };

@@ -22,8 +22,8 @@ import {
 } from '../types/workout';
 import { MuscleBodyDiagram } from './MuscleBodyDiagram';
 import { getDefaultMusclesForGroup } from '../data/exerciseGuides';
-import { api } from '../api/client';
-import { hapticLight, hapticSuccess } from '../utils/haptics';
+import { workoutApi } from '../api/client';
+import { haptics } from '../utils/haptics';
 
 interface ExerciseDetailModalProps {
   exercise: Exercise;
@@ -118,7 +118,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const tips = exercise.tips || [];
 
   const togglePrimary = (id: MuscleId) => {
-    hapticLight();
+    haptics.light();
     setDraftPrimary((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
@@ -126,7 +126,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   };
 
   const toggleSecondary = (id: MuscleId) => {
-    hapticLight();
+    haptics.light();
     if (draftPrimary.includes(id)) return;
     setDraftSecondary((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -137,7 +137,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     setSaving(true);
     setSaveError('');
     try {
-      const updated = await api.updateExercise(exercise.id, {
+      const updated = await workoutApi.updateExercise(exercise.id, {
         notes: draftNotes.trim(),
         instructions: draftInstructions
           .split(/\r?\n/)
@@ -152,10 +152,11 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
         primaryMuscles: draftPrimary,
         secondaryMuscles: draftSecondary
       });
-      hapticSuccess();
+      haptics.success();
       setEditing(false);
       onUpdated?.(updated);
     } catch (err) {
+      haptics.warning();
       setSaveError(err instanceof Error ? err.message : '保存失败');
     } finally {
       setSaving(false);
@@ -164,11 +165,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
   return (
     <div
-      className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 backdrop-blur-[2px] sm:items-center sm:p-4"
-      onClick={onClose}
+      className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 backdrop-blur-[2px] sm:items-center sm:p-4"
+      onClick={() => {
+        haptics.light();
+        onClose();
+      }}
     >
       <div
-        className="animate-sheet-up flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-[#131822] dark:ring-1 dark:ring-slate-800 sm:rounded-3xl"
+        className="animate-slide-up flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-[#131822] dark:ring-1 dark:ring-slate-800 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 头部 */}
@@ -185,7 +189,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               )}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span className="rounded-md bg-brand-50 px-2 py-0.5 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+              <span className="rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
                 {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
               </span>
               <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -202,19 +206,24 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           <div className="flex shrink-0 items-center gap-1">
             {onUpdated && !editing && (
               <button
+                type="button"
                 onClick={() => {
-                  hapticLight();
+                  haptics.light();
                   setEditing(true);
                   setActiveTab('GUIDE');
                 }}
                 title="编辑动作指南与图解"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-blue-400"
               >
                 <Edit3 className="h-4 w-4" />
               </button>
             )}
             <button
-              onClick={onClose}
+              type="button"
+              onClick={() => {
+                haptics.light();
+                onClose();
+              }}
               className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="h-5 w-5" />
@@ -226,13 +235,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
         {!editing && (
           <div className="flex gap-1 border-b border-slate-100 px-4 py-2 dark:border-slate-800">
             <button
+              type="button"
               onClick={() => {
-                hapticLight();
+                haptics.light();
                 setActiveTab('VISUAL');
               }}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
                 activeTab === 'VISUAL'
-                  ? 'bg-brand-600 text-white shadow-sm'
+                  ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
               }`}
             >
@@ -240,13 +250,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               动作图解与肌群图
             </button>
             <button
+              type="button"
               onClick={() => {
-                hapticLight();
+                haptics.light();
                 setActiveTab('GUIDE');
               }}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
                 activeTab === 'GUIDE'
-                  ? 'bg-brand-600 text-white shadow-sm'
+                  ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
               }`}
             >
@@ -275,7 +286,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   value={draftNotes}
                   onChange={(e) => setDraftNotes(e.target.value)}
                   placeholder="例如：握距与肩同宽，手肘略内收..."
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
                 />
               </div>
 
@@ -288,7 +299,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     value={draftImageUrl}
                     onChange={(e) => setDraftImageUrl(e.target.value)}
                     placeholder="https://.../images/xxx.jpg"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -299,7 +310,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     value={draftGifUrl}
                     onChange={(e) => setDraftGifUrl(e.target.value)}
                     placeholder="https://.../videos/xxx.gif"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -367,8 +378,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   rows={5}
                   value={draftInstructions}
                   onChange={(e) => setDraftInstructions(e.target.value)}
-                  placeholder="第一步...\n第二步...\n第三步..."
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed outline-none focus:border-brand-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
+                  placeholder="第一步...&#10;第二步...&#10;第三步..."
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
                 />
               </div>
 
@@ -380,22 +391,27 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   rows={4}
                   value={draftTips}
                   onChange={(e) => setDraftTips(e.target.value)}
-                  placeholder="避免耸肩代偿...\n保持手腕中立..."
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed outline-none focus:border-brand-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
+                  placeholder="避免耸肩代偿...&#10;保持手腕中立..."
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
                 />
               </div>
 
               <div className="flex gap-2.5 pt-2">
                 <button
-                  onClick={() => setEditing(false)}
+                  type="button"
+                  onClick={() => {
+                    haptics.light();
+                    setEditing(false);
+                  }}
                   className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300"
                 >
                   取消
                 </button>
                 <button
+                  type="button"
                   onClick={handleSave}
                   disabled={saving}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
                 >
                   <Save className="h-4 w-4" />
                   {saving ? '保存中...' : '保存修改'}
@@ -413,13 +429,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   {exercise.gifUrl && exercise.imageUrl && (
                     <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold dark:bg-slate-800">
                       <button
+                        type="button"
                         onClick={() => {
-                          hapticLight();
+                          haptics.light();
                           setMediaMode('GIF');
                         }}
                         className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
                           mediaMode === 'GIF'
-                            ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-700 dark:text-brand-300'
+                            ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-700 dark:text-blue-300'
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
@@ -427,13 +444,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                         GIF 动图
                       </button>
                       <button
+                        type="button"
                         onClick={() => {
-                          hapticLight();
+                          haptics.light();
                           setMediaMode('IMAGE');
                         }}
                         className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
                           mediaMode === 'IMAGE'
-                            ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-700 dark:text-brand-300'
+                            ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-700 dark:text-blue-300'
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
@@ -448,7 +466,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   <div className="relative flex min-h-[210px] items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 dark:border-slate-700">
                     {imgLoading && (
                       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/90 text-xs text-slate-400">
-                        <RefreshCw className="h-5 w-5 animate-spin text-brand-500" />
+                        <RefreshCw className="h-5 w-5 animate-spin text-blue-500" />
                         正在加载动作演示...
                       </div>
                     )}
@@ -471,11 +489,12 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       示范图暂时无法加载（可能当前处于离线状态）
                     </div>
                     <button
+                      type="button"
                       onClick={() => {
-                        hapticLight();
+                        haptics.light();
                         setReloadNonce((n) => n + 1);
                       }}
-                      className="mt-1 inline-flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-brand-600 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-brand-300 dark:ring-slate-700"
+                      className="mt-1 inline-flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-blue-600 shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:text-blue-300 dark:ring-slate-700"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       重试加载
@@ -492,11 +511,12 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     </p>
                     {onOpenDatasetSync && (
                       <button
+                        type="button"
                         onClick={() => {
-                          hapticLight();
+                          haptics.light();
                           onOpenDatasetSync();
                         }}
-                        className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98]"
+                        className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98]"
                       >
                         <Download className="h-3.5 w-3.5" />
                         同步图库并自动匹配
@@ -510,7 +530,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     href="https://github.com/hasaneyldrm/exercises-dataset"
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-2 inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-brand-600 dark:hover:text-brand-400"
+                    className="mt-2 inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
                   >
                     {exercise.attribution}
                     <ExternalLink className="h-2.5 w-2.5" />
@@ -533,7 +553,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             <div className="space-y-5">
               {/* 简短备注 */}
               {exercise.notes && (
-                <div className="rounded-2xl bg-brand-50/70 px-4 py-3 text-xs leading-relaxed text-brand-900 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-200 dark:ring-brand-500/20">
+                <div className="rounded-2xl bg-blue-50/70 px-4 py-3 text-xs leading-relaxed text-blue-900 ring-1 ring-blue-100 dark:bg-blue-500/10 dark:text-blue-200 dark:ring-blue-500/20">
                   <span className="font-bold">动作要点：</span>
                   {exercise.notes}
                 </div>
@@ -542,7 +562,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               {/* 训练方法 */}
               <div>
                 <div className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  <BookOpen className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+                  <BookOpen className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                   分步训练方法
                 </div>
                 {instructions.length > 0 ? (
@@ -552,7 +572,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                         key={`st-${i}`}
                         className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#0B0E14]/60"
                       >
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[11px] font-bold text-white">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
                           {i + 1}
                         </span>
                         <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-200">

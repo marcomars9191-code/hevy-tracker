@@ -16,9 +16,7 @@ import {
   MUSCLE_GROUP_LABELS,
   MuscleGroup
 } from '../types/workout';
-import {
-  EXERCISES_DATASET_ATTRIBUTION
-} from '../data/exerciseGuides';
+import { EXERCISES_DATASET_ATTRIBUTION } from '../data/exerciseGuides';
 import {
   SlimDatasetExercise,
   buildPatchFromDatasetItem,
@@ -28,13 +26,13 @@ import {
   syncExercisesDataset
 } from '../storage/exerciseDatasetCache';
 import { ExerciseMediaThumb } from './ExerciseMediaThumb';
-import { api } from '../api/client';
-import { hapticLight, hapticSuccess } from '../utils/haptics';
+import { workoutApi } from '../api/client';
+import { haptics } from '../utils/haptics';
 
 interface DatasetImportModalProps {
   existingExercises: Exercise[];
   onClose: () => void;
-  onChanged: () => Promise<void>;
+  onChanged: () => void | Promise<void>;
 }
 
 const GROUPS: MuscleGroup[] = ['ALL', 'CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'ARMS', 'CORE'];
@@ -80,6 +78,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
   }, []);
 
   const handleSync = async () => {
+    haptics.light();
     setSyncing(true);
     setErrorMsg('');
     setNoticeMsg('');
@@ -88,9 +87,10 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
       const items = await syncExercisesDataset((msg) => setProgressMsg(msg));
       setCatalog(items);
       setSyncedAt(Date.now());
-      hapticSuccess();
+      haptics.success();
       setNoticeMsg(`已缓存 ${items.length} 个动作图解到本地离线索引（IndexedDB）。`);
     } catch (err) {
+      haptics.warning();
       setErrorMsg(err instanceof Error ? err.message : '同步失败，请稍后重试');
     } finally {
       setSyncing(false);
@@ -121,9 +121,9 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
       return;
     }
 
-    const updatedCount = await api.bulkPatchExercises(patches);
+    const updatedCount = await workoutApi.bulkPatchExercises(patches);
     await onChanged();
-    hapticSuccess();
+    haptics.success();
     setNoticeMsg(`已自动为 ${updatedCount} 个本地动作补全 GIF 动图、示意图和训练肌群！`);
   };
 
@@ -155,7 +155,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     setImportingId(item.id);
     setErrorMsg('');
     try {
-      await api.createExercise({
+      await workoutApi.createExercise({
         name: item.name,
         muscleGroup: item.muscleGroup,
         equipment: item.equipment,
@@ -170,8 +170,9 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
         attribution: EXERCISES_DATASET_ATTRIBUTION
       });
       await onChanged();
-      hapticSuccess();
+      haptics.success();
     } catch (err) {
+      haptics.warning();
       setErrorMsg(err instanceof Error ? err.message : '导入失败');
     } finally {
       setImportingId(null);
@@ -180,18 +181,21 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
 
   return (
     <div
-      className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 backdrop-blur-[2px] sm:items-center sm:p-4"
-      onClick={onClose}
+      className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 backdrop-blur-[2px] sm:items-center sm:p-4"
+      onClick={() => {
+        haptics.light();
+        onClose();
+      }}
     >
       <div
-        className="animate-sheet-up flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-[#131822] dark:ring-1 dark:ring-slate-800 sm:rounded-3xl"
+        className="animate-slide-up flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-[#131822] dark:ring-1 dark:ring-slate-800 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 顶部栏 */}
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <div>
             <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-slate-100">
-              <Database className="h-4.5 w-4.5 text-brand-600 dark:text-brand-400" />
+              <Database className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               在线图库（exercises-dataset）
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-400">
@@ -199,7 +203,11 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
             </p>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={() => {
+              haptics.light();
+              onClose();
+            }}
             className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="h-5 w-5" />
@@ -210,9 +218,10 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
         <div className="space-y-2.5 border-b border-slate-100 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-[#0B0E14]/60">
           <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={handleSync}
               disabled={syncing}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
             >
               {syncing ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -224,6 +233,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
 
             {catalog.length > 0 && (
               <button
+                type="button"
                 onClick={handleAutoMatchAll}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98]"
               >
@@ -241,7 +251,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
           )}
 
           {syncing && progressMsg && (
-            <div className="flex items-center gap-2 text-xs font-medium text-brand-600 dark:text-brand-400">
+            <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400">
               <RefreshCw className="h-3.5 w-3.5 animate-spin" />
               {progressMsg}
             </div>
@@ -287,7 +297,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
                     setVisibleCount(40);
                   }}
                   placeholder="搜索英文动作名 / 目标肌群 / 器械，如 bench press..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs outline-none focus:border-brand-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
                 />
               </div>
 
@@ -295,14 +305,15 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
                 {GROUPS.map((g) => (
                   <button
                     key={g}
+                    type="button"
                     onClick={() => {
-                      hapticLight();
+                      haptics.light();
                       setGroup(g);
                       setVisibleCount(40);
                     }}
                     className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                       group === g
-                        ? 'bg-brand-600 text-white shadow-sm'
+                        ? 'bg-blue-600 text-white shadow-sm'
                         : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
@@ -358,9 +369,10 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
                           </span>
                         ) : (
                           <button
+                            type="button"
                             onClick={() => handleImportOne(item)}
                             disabled={importingId === item.id}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm transition active:scale-[0.97] disabled:opacity-50"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm transition active:scale-[0.97] disabled:opacity-50"
                           >
                             <Plus className="h-3.5 w-3.5" />
                             {importingId === item.id ? '导入中' : '导入'}
@@ -373,6 +385,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
                   {filtered.length > visibleCount && (
                     <div className="py-3 text-center">
                       <button
+                        type="button"
                         onClick={() => setVisibleCount((c) => c + 50)}
                         className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                       >

@@ -23,7 +23,7 @@ export const ExerciseMediaThumb: React.FC<ExerciseMediaThumbProps> = ({
   if (!src || failed) {
     return (
       <div
-        className={`relative flex shrink-0 items-center justify-center ${dim} bg-brand-50 text-brand-600 ring-1 ring-brand-100/80 dark:bg-brand-500/15 dark:text-brand-400 dark:ring-brand-500/20`}
+        className={`relative flex shrink-0 items-center justify-center ${dim} bg-blue-50 text-blue-600 ring-1 ring-blue-100/80 dark:bg-blue-500/15 dark:text-blue-400 dark:ring-blue-500/20`}
       >
         <Dumbbell className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />
       </div>

@@ -1,100 +1,165 @@
 import {
   BodyMetric,
   Exercise,
+  MUSCLE_GROUP_LABELS,
   MuscleGroup,
+  MuscleId,
   MuscleVolumeItem,
+  SetType,
   StatsResponse,
   VolumeStatus,
   WeeklyMuscleVolumeResponse,
   WorkoutRoutine,
-  WorkoutSession
+  WorkoutSession,
+  WorkoutSetItem
 } from '../types/workout';
+import type { ImportSummary } from '../api/client';
 import { getBuiltInGuidePatch, getDefaultMusclesForGroup } from '../data/exerciseGuides';
 
-const STORAGE_KEY = 'hevy_tracker_local_db_v1';
+type ConcreteMuscleGroup = Exclude<MuscleGroup, 'ALL'>;
 
 interface LocalDbState {
-  version: number;
   initialized: boolean;
   nextIds: {
     exercise: number;
     routine: number;
     routineExercise: number;
-    workout: number;
-    workoutSet: number;
+    session: number;
+    set: number;
     bodyMetric: number;
   };
   exercises: Exercise[];
   routines: WorkoutRoutine[];
-  workouts: WorkoutSession[];
+  sessions: WorkoutSession[];
   bodyMetrics: BodyMetric[];
 }
 
-function buildSeedExercise(
-  id: number,
-  name: string,
-  muscleGroup: Exclude<MuscleGroup, 'ALL'>,
-  equipment: string,
-  notes: string
-): Exercise {
-  const guide = getBuiltInGuidePatch(name);
-  const defaults = getDefaultMusclesForGroup(muscleGroup);
-  return {
-    id,
-    name,
-    muscleGroup,
-    equipment,
-    isCustom: false,
-    notes,
-    datasetId: guide?.datasetId,
-    imageUrl: guide?.imageUrl,
-    gifUrl: guide?.gifUrl,
-    primaryMuscles: guide?.primaryMuscles ?? defaults.primary,
-    secondaryMuscles: guide?.secondaryMuscles ?? defaults.secondary,
-    instructions: guide?.instructions ?? [],
-    tips: guide?.tips ?? [],
-    attribution: guide?.attribution
-  };
+const DB_STORAGE_KEY = 'hevy_tracker_local_db_v1';
+
+const CANONICAL_GROUPS: ConcreteMuscleGroup[] = [
+  'CHEST',
+  'BACK',
+  'SHOULDERS',
+  'LEGS',
+  'ARMS',
+  'CORE'
+];
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
 }
 
-function defaultExercises(): Exercise[] {
-  return [
-    buildSeedExercise(1, '杠铃平板卧推', 'CHEST', 'BARBELL', '经典胸肌复合动作，注意肩胛收紧下沉。'),
-    buildSeedExercise(2, '上斜哑铃卧推', 'CHEST', 'DUMBBELL', '针对上胸锁骨部，凳角建议 30 度左右。'),
-    buildSeedExercise(3, '龙门架绳索夹胸', 'CHEST', 'CABLE', '孤立拉伸与顶峰收缩胸肌中缝。'),
-    buildSeedExercise(4, '上斜凳胸部支撑划船', 'BACK', 'DUMBBELL', '减少下背代偿，精准刺激中上背与背阔肌。'),
-    buildSeedExercise(5, '坐姿绳索划船', 'BACK', 'CABLE', '保持胸椎挺直，拉向肚脐附近。'),
-    buildSeedExercise(6, '单臂高位下拉', 'BACK', 'CABLE', '纠正左右背部发力不平衡，强化背阔肌下沿。'),
-    buildSeedExercise(7, '引体向上', 'BACK', 'BODYWEIGHT', '自重背部王牌动作，优先启动肩胛下压。'),
-    buildSeedExercise(8, '站姿杠铃推举', 'SHOULDERS', 'BARBELL', '强化三角肌前束与核心稳定。'),
-    buildSeedExercise(9, '哑铃侧平举', 'SHOULDERS', 'DUMBBELL', '针对三角肌中束，避免耸肩借力。'),
-    buildSeedExercise(10, '绳索面拉', 'SHOULDERS', 'CABLE', '强化三角肌后束与肩袖肌群，改善圆肩。'),
-    buildSeedExercise(11, '杠铃深蹲', 'LEGS', 'BARBELL', '下肢力量基石，保持核心绷紧膝盖对准脚尖。'),
-    buildSeedExercise(12, '罗马尼亚硬拉 (RDL)', 'LEGS', 'BARBELL', '主打屈髋铰链，强化腘绳肌与臀大肌。'),
-    buildSeedExercise(13, '坐姿腿屈伸', 'LEGS', 'MACHINE', '孤立刺激股四头肌，控制离心下放。'),
-    buildSeedExercise(14, '杠铃弯举', 'ARMS', 'BARBELL', '固定大臂位置，避免甩腰借力。'),
-    buildSeedExercise(15, '绳索下压', 'ARMS', 'CABLE', '强化肱三头肌，底端可稍作停顿。'),
-    buildSeedExercise(16, '悬垂举腿', 'CORE', 'BODYWEIGHT', '卷动骨盆抬腿，而非单纯屈髋。')
-  ];
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
 }
 
-function createCleanState(): LocalDbState {
-  return {
-    version: 3,
+function toIsoLocal(date: Date): string {
+  const pad = (v: number) => String(v).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function formatMonthDay(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(5, 10);
+  const pad = (v: number) => String(v).padStart(2, '0');
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function calculateEstimated1RM(weightKg: number, reps: number): number {
+  if (!weightKg || weightKg <= 0 || !reps || reps <= 0) return 0;
+  if (reps === 1) return round2(weightKg);
+  return round2(weightKg * (1 + reps / 30));
+}
+
+function normalizeMuscleGroup(val?: string): ConcreteMuscleGroup {
+  const upper = (val || 'CHEST').toUpperCase();
+  if ((CANONICAL_GROUPS as string[]).includes(upper)) {
+    return upper as ConcreteMuscleGroup;
+  }
+  return 'CHEST';
+}
+
+function normalizeSetType(val?: string): SetType {
+  const upper = (val || 'NORMAL').toUpperCase();
+  if (upper === 'WARMUP' || upper === 'NORMAL' || upper === 'DROP' || upper === 'FAILURE') {
+    return upper;
+  }
+  return 'NORMAL';
+}
+
+/**
+ * 首次启动仅初始化 16 个内置动作（含肌群人体图、分步训练方法与注意事项）；
+ * 训练模板（routines）、训练记录（sessions）与体重记录（bodyMetrics）均保持空白。
+ */
+function buildSeedState(): LocalDbState {
+  const state: LocalDbState = {
     initialized: true,
     nextIds: {
-      exercise: 17,
+      exercise: 1,
       routine: 1,
       routineExercise: 1,
-      workout: 1,
-      workoutSet: 1,
+      session: 1,
+      set: 1,
       bodyMetric: 1
     },
-    exercises: defaultExercises(),
+    exercises: [],
     routines: [],
-    workouts: [],
+    sessions: [],
     bodyMetrics: []
   };
+
+  const addEx = (
+    name: string,
+    muscleGroup: ConcreteMuscleGroup,
+    equipment: string,
+    notes?: string
+  ): Exercise => {
+    const guide = getBuiltInGuidePatch(name);
+    const defaults = getDefaultMusclesForGroup(muscleGroup);
+    const ex: Exercise = {
+      id: state.nextIds.exercise++,
+      name,
+      muscleGroup,
+      equipment,
+      isCustom: false,
+      notes,
+      datasetId: guide?.datasetId,
+      imageUrl: guide?.imageUrl,
+      gifUrl: guide?.gifUrl,
+      primaryMuscles: guide?.primaryMuscles ?? defaults.primary,
+      secondaryMuscles: guide?.secondaryMuscles ?? defaults.secondary,
+      instructions: guide?.instructions ?? [],
+      tips: guide?.tips ?? [],
+      attribution: guide?.attribution
+    };
+    state.exercises.push(ex);
+    return ex;
+  };
+
+  addEx('杠铃平板卧推', 'CHEST', 'BARBELL', '肩胛骨后缩下沉，控制离心');
+  addEx('上斜哑铃卧推', 'CHEST', 'DUMBBELL', '30度上斜凳，侧重上胸');
+  addEx('龙门架绳索夹胸', 'CHEST', 'CABLE', '顶峰收缩1秒');
+
+  addEx('上斜凳胸部支撑划船', 'BACK', 'DUMBBELL', '减少下背代偿，专注中下斜方与背阔');
+  addEx('坐姿绳索划船', 'BACK', 'CABLE', '保持胸椎挺直，肘部贴近躯干');
+  addEx('单臂高位下拉', 'BACK', 'CABLE', '改善左右两侧肩胛活动度不对称');
+  addEx('引体向上', 'BACK', 'BODYWEIGHT');
+
+  addEx('站姿杠铃推举', 'SHOULDERS', 'BARBELL');
+  addEx('哑铃侧平举', 'SHOULDERS', 'DUMBBELL', '微屈肘，肩胛平面抬起');
+  addEx('绳索面拉', 'SHOULDERS', 'CABLE', '强化三角肌后束与肩袖肌群');
+
+  addEx('杠铃深蹲', 'LEGS', 'BARBELL');
+  addEx('罗马尼亚硬拉 (RDL)', 'LEGS', 'BARBELL');
+  addEx('坐姿腿屈伸', 'LEGS', 'MACHINE');
+
+  addEx('杠铃弯举', 'ARMS', 'BARBELL');
+  addEx('绳索下压', 'ARMS', 'CABLE');
+  addEx('悬垂举腿', 'CORE', 'BODYWEIGHT');
+
+  return state;
 }
 
 /**
@@ -145,129 +210,117 @@ function enrichExistingExercises(state: LocalDbState): boolean {
       changed = true;
     }
   }
-  if (state.version < 3) {
-    state.version = 3;
-    changed = true;
-  }
   return changed;
 }
 
 function loadState(): LocalDbState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const clean = createCleanState();
-      saveState(clean);
-      return clean;
+    const raw = window.localStorage.getItem(DB_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as LocalDbState;
+      if (parsed && parsed.initialized && Array.isArray(parsed.exercises)) {
+        if (enrichExistingExercises(parsed)) {
+          saveState(parsed);
+        }
+        return parsed;
+      }
     }
-    const parsed = JSON.parse(raw) as LocalDbState;
-    if (!parsed || !Array.isArray(parsed.exercises)) {
-      const clean = createCleanState();
-      saveState(clean);
-      return clean;
-    }
-    if (enrichExistingExercises(parsed)) {
-      saveState(parsed);
-    }
-    return parsed;
   } catch {
-    const clean = createCleanState();
-    saveState(clean);
-    return clean;
+    // 忽略损坏数据，回退重新初始化
   }
+  const seeded = buildSeedState();
+  saveState(seeded);
+  return seeded;
 }
 
-function saveState(state: LocalDbState) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+function saveState(state: LocalDbState): void {
+  window.localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(state));
 }
 
-function computeE1rm(weightKg: number, reps: number): number {
-  if (!weightKg || weightKg <= 0 || !reps || reps <= 0) return 0;
-  return Number((weightKg * (1 + reps / 30)).toFixed(2));
-}
-
-function getPreviousMap(workouts: WorkoutSession[], excludeWorkoutId?: number): Map<number, Map<number, string>> {
-  const map = new Map<number, Map<number, string>>();
-  const sorted = [...workouts]
-    .filter((w) => w.id !== excludeWorkoutId)
-    .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
-
-  for (const w of sorted) {
-    const seenEx = new Set<number>();
-    for (const s of w.sets) {
-      const exId = s.exercise?.id ?? s.exerciseId;
-      if (!exId || !s.completed || s.setType === 'WARMUP') continue;
-      if (!map.has(exId)) {
-        map.set(exId, new Map<number, string>());
-      }
-      const orderMap = map.get(exId)!;
-      if (!orderMap.has(s.setOrder)) {
-        orderMap.set(s.setOrder, `${Number(s.weightKg)}kg × ${s.reps}`);
-      }
-      seenEx.add(exId);
-    }
-    if (seenEx.size > 0 && sorted.indexOf(w) > 30) break;
-  }
-  return map;
-}
-
-function enrichWorkoutSets(state: LocalDbState, workout: WorkoutSession): WorkoutSession {
-  const prevMap = getPreviousMap(state.workouts, workout.id);
+function syncExerciseRefs(state: LocalDbState): void {
   const exMap = new Map(state.exercises.map((e) => [e.id, e]));
-  return {
-    ...workout,
-    sets: workout.sets.map((s) => {
-      const exId = s.exercise?.id ?? s.exerciseId;
-      const exercise = (exId ? exMap.get(exId) : undefined) || s.exercise;
-      return {
-        ...s,
-        exercise,
-        exerciseId: exId,
-        previousText: exId ? prevMap.get(exId)?.get(s.setOrder) : undefined
-      };
-    })
-  };
+  for (const r of state.routines) {
+    for (const re of r.exercises) {
+      const latest = exMap.get(re.exercise.id);
+      if (latest) re.exercise = latest;
+    }
+  }
+  for (const s of state.sessions) {
+    for (const st of s.sets) {
+      const exId = st.exercise?.id ?? st.exerciseId;
+      if (!exId) continue;
+      const latest = exMap.get(exId);
+      if (latest) st.exercise = latest;
+    }
+  }
+}
+
+function escapeCsv(val?: string | null): string {
+  if (!val) return '';
+  const needQuotes = val.includes(',') || val.includes('"') || val.includes('\n') || val.includes('\r');
+  const escaped = val.replace(/"/g, '""');
+  return needQuotes ? `"${escaped}"` : escaped;
 }
 
 export const localDb = {
-  getExercises(muscleGroup?: MuscleGroup, query?: string): Exercise[] {
+  /** 仅清空训练历史与体重记录，保留动作库与训练模板 */
+  clearRecords(): void {
     const state = loadState();
+    state.sessions = [];
+    state.bodyMetrics = [];
+    state.nextIds.session = 1;
+    state.nextIds.set = 1;
+    state.nextIds.bodyMetric = 1;
+    saveState(state);
+  },
+
+  /** 恢复为干净初始状态（16 个内置动作，0 套模板、0 条训练与体重记录，清除自定义动作） */
+  resetToClean(): void {
+    const clean = buildSeedState();
+    saveState(clean);
+  },
+
+  getExercises(muscleGroup?: string, keyword?: string): Exercise[] {
+    const state = loadState();
+    const hasGroup = Boolean(muscleGroup && muscleGroup.trim() && muscleGroup.toUpperCase() !== 'ALL');
+    const hasKey = Boolean(keyword && keyword.trim());
+    const keyLower = (keyword || '').trim().toLowerCase();
+
     return state.exercises.filter((ex) => {
-      if (muscleGroup && muscleGroup !== 'ALL' && ex.muscleGroup !== muscleGroup) return false;
-      if (query && query.trim()) {
-        const q = query.trim().toLowerCase();
-        const matchName = ex.name.toLowerCase().includes(q);
-        const matchEquip = ex.equipment.toLowerCase().includes(q);
-        const matchNotes = (ex.notes || '').toLowerCase().includes(q);
-        if (!matchName && !matchEquip && !matchNotes) return false;
-      }
-      return true;
+      const matchG = !hasGroup || ex.muscleGroup.toUpperCase() === muscleGroup!.toUpperCase();
+      const matchK = !hasKey || ex.name.toLowerCase().includes(keyLower);
+      return matchG && matchK;
     });
   },
 
   createExercise(payload: {
     name: string;
-    muscleGroup: Exclude<MuscleGroup, 'ALL'>;
+    muscleGroup: string;
     equipment: string;
     notes?: string;
     datasetId?: string;
     imageUrl?: string;
     gifUrl?: string;
-    primaryMuscles?: Exercise['primaryMuscles'];
-    secondaryMuscles?: Exercise['secondaryMuscles'];
+    primaryMuscles?: MuscleId[];
+    secondaryMuscles?: MuscleId[];
     instructions?: string[];
     tips?: string[];
     attribution?: string;
   }): Exercise {
     const state = loadState();
-    const defaults = getDefaultMusclesForGroup(payload.muscleGroup);
+    const nameTrimmed = payload.name.trim();
+    if (state.exercises.some((e) => e.name.toLowerCase() === nameTrimmed.toLowerCase())) {
+      throw new Error('该动作名称已存在');
+    }
+    const group = normalizeMuscleGroup(payload.muscleGroup);
+    const defaults = getDefaultMusclesForGroup(group);
     const created: Exercise = {
       id: state.nextIds.exercise++,
-      name: payload.name.trim(),
-      muscleGroup: payload.muscleGroup,
-      equipment: payload.equipment,
+      name: nameTrimmed,
+      muscleGroup: group,
+      equipment: (payload.equipment || 'DUMBBELL').toUpperCase(),
       isCustom: true,
-      notes: payload.notes?.trim() || '',
+      notes: payload.notes,
       datasetId: payload.datasetId,
       imageUrl: payload.imageUrl,
       gifUrl: payload.gifUrl,
@@ -287,25 +340,17 @@ export const localDb = {
 
   updateExercise(id: number, patch: Partial<Omit<Exercise, 'id'>>): Exercise {
     const state = loadState();
-    const target = state.exercises.find((e) => e.id === id);
-    if (!target) {
+    const idx = state.exercises.findIndex((e) => e.id === id);
+    if (idx < 0) {
       throw new Error('未找到该动作');
     }
     const updated: Exercise = {
-      ...target,
+      ...state.exercises[idx],
       ...patch,
-      id: target.id
+      id: state.exercises[idx].id
     };
-    const idx = state.exercises.findIndex((e) => e.id === id);
     state.exercises[idx] = updated;
-    // 同步更新模板中引用的动作对象，确保各处展示一致
-    for (const r of state.routines) {
-      for (const re of r.exercises) {
-        if (re.exercise.id === id) {
-          re.exercise = updated;
-        }
-      }
-    }
+    syncExerciseRefs(state);
     saveState(state);
     return updated;
   },
@@ -313,70 +358,112 @@ export const localDb = {
   bulkPatchExercises(patches: Array<{ id: number; patch: Partial<Omit<Exercise, 'id'>> }>): number {
     if (patches.length === 0) return 0;
     const state = loadState();
-    let count = 0;
     const patchMap = new Map(patches.map((p) => [p.id, p.patch]));
+    let count = 0;
     state.exercises = state.exercises.map((ex) => {
       const p = patchMap.get(ex.id);
       if (!p) return ex;
       count++;
       return { ...ex, ...p, id: ex.id };
     });
-    const exMap = new Map(state.exercises.map((e) => [e.id, e]));
-    for (const r of state.routines) {
-      for (const re of r.exercises) {
-        const refreshed = exMap.get(re.exercise.id);
-        if (refreshed) re.exercise = refreshed;
-      }
-    }
+    syncExerciseRefs(state);
     saveState(state);
     return count;
+  },
+
+  getLastPerformance(exerciseId: number): WorkoutSetItem[] {
+    const state = loadState();
+    const sorted = [...state.sessions].sort((a, b) => b.startTime.localeCompare(a.startTime));
+    for (const s of sorted) {
+      const matched = s.sets
+        .filter((st) => (st.exercise?.id ?? st.exerciseId) === exerciseId && st.completed)
+        .sort((a, b) => a.setOrder - b.setOrder);
+      if (matched.length > 0) {
+        return matched;
+      }
+    }
+    return [];
+  },
+
+  getExerciseProgress(
+    exerciseId: number
+  ): Array<{ date: string; max1rm: number; maxWeight: number }> {
+    const state = loadState();
+    const chronological = [...state.sessions].sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const points: Array<{ date: string; max1rm: number; maxWeight: number }> = [];
+
+    for (const s of chronological) {
+      const matched = s.sets.filter(
+        (st) => (st.exercise?.id ?? st.exerciseId) === exerciseId && st.completed
+      );
+      if (matched.length === 0) continue;
+      let max1rm = 0;
+      let maxWeight = 0;
+      for (const st of matched) {
+        const est = st.estimated1rm ?? calculateEstimated1RM(st.weightKg, st.reps);
+        if (est > max1rm) max1rm = est;
+        if (st.weightKg > maxWeight) maxWeight = st.weightKg;
+      }
+      points.push({
+        date: formatMonthDay(s.startTime),
+        max1rm: round2(max1rm),
+        maxWeight: round2(maxWeight)
+      });
+    }
+    return points;
   },
 
   getRoutines(): WorkoutRoutine[] {
     const state = loadState();
     const exMap = new Map(state.exercises.map((e) => [e.id, e]));
-    return state.routines.map((r) => ({
-      ...r,
-      exercises: r.exercises.map((re) => ({
-        ...re,
-        exercise: exMap.get(re.exercise.id) || re.exercise
-      }))
-    }));
+    return [...state.routines]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((rt) => ({
+        ...rt,
+        exercises: rt.exercises.map((re) => ({
+          ...re,
+          exercise: exMap.get(re.exercise.id) || re.exercise
+        }))
+      }));
   },
 
   createRoutine(payload: {
     name: string;
     description?: string;
-    exercises: Array<{ exerciseId: number; targetSets: number; targetReps: string; restSeconds: number }>;
+    exercises: Array<{
+      exerciseId: number;
+      targetSets: number;
+      targetReps: string;
+      restSeconds: number;
+    }>;
   }): WorkoutRoutine {
     const state = loadState();
-    const exMap = new Map(state.exercises.map((e) => [e.id, e]));
-    const routine: WorkoutRoutine = {
+    const routineExercises = payload.exercises.map((item, idx) => {
+      const ex = state.exercises.find((e) => e.id === item.exerciseId);
+      if (!ex) throw new Error(`Exercise not found: ${item.exerciseId}`);
+      return {
+        id: state.nextIds.routineExercise++,
+        exercise: ex,
+        orderIndex: idx,
+        targetSets: item.targetSets || 3,
+        targetReps: item.targetReps || '8-12',
+        restSeconds: item.restSeconds || 90
+      };
+    });
+
+    const created: WorkoutRoutine = {
       id: state.nextIds.routine++,
       name: payload.name.trim(),
-      description: payload.description?.trim() || '',
-      createdAt: new Date().toISOString(),
-      exercises: payload.exercises.map((item, idx) => {
-        const ex = exMap.get(item.exerciseId);
-        if (!ex) {
-          throw new Error(`未找到动作 ID: ${item.exerciseId}`);
-        }
-        return {
-          id: state.nextIds.routineExercise++,
-          exercise: ex,
-          orderIndex: idx + 1,
-          targetSets: item.targetSets,
-          targetReps: item.targetReps,
-          restSeconds: item.restSeconds
-        };
-      })
+      description: payload.description,
+      createdAt: toIsoLocal(new Date()),
+      exercises: routineExercises
     };
-    state.routines.push(routine);
+    state.routines.unshift(created);
     saveState(state);
-    return routine;
+    return created;
   },
 
-  deleteRoutine(id: number) {
+  deleteRoutine(id: number): void {
     const state = loadState();
     state.routines = state.routines.filter((r) => r.id !== id);
     saveState(state);
@@ -384,16 +471,12 @@ export const localDb = {
 
   getWorkouts(): WorkoutSession[] {
     const state = loadState();
-    return [...state.workouts]
-      .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())
-      .map((w) => enrichWorkoutSets(state, w));
+    return [...state.sessions].sort((a, b) => b.startTime.localeCompare(a.startTime));
   },
 
-  createWorkout(payload: {
+  saveWorkout(payload: {
     routineId?: number;
     name: string;
-    startTime: string;
-    endTime: string;
     durationSeconds: number;
     notes?: string;
     sets: Array<{
@@ -407,189 +490,196 @@ export const localDb = {
     }>;
   }): WorkoutSession {
     const state = loadState();
-    const exMap = new Map(state.exercises.map((e) => [e.id, e]));
+    const endDate = new Date();
+    const duration = payload.durationSeconds || 2700;
+    const startDate = new Date(endDate.getTime() - duration * 1000);
 
-    const historicalMax = new Map<number, number>();
-    for (const w of state.workouts) {
-      for (const s of w.sets) {
-        const exId = s.exercise?.id ?? s.exerciseId;
-        if (!exId || !s.completed || s.setType === 'WARMUP') continue;
-        const e1 = s.estimated1rm ?? computeE1rm(s.weightKg, s.reps);
-        if (e1 > (historicalMax.get(exId) ?? 0)) {
-          historicalMax.set(exId, e1);
+    // 预计算历史最高 1RM 缓存
+    const max1rmCache = new Map<number, number>();
+    for (const s of state.sessions) {
+      for (const st of s.sets) {
+        if (!st.completed) continue;
+        const exId = st.exercise?.id ?? st.exerciseId;
+        if (!exId) continue;
+        const est = st.estimated1rm ?? calculateEstimated1RM(st.weightKg, st.reps);
+        if (est > (max1rmCache.get(exId) ?? 0)) {
+          max1rmCache.set(exId, est);
         }
       }
     }
 
     let totalVolume = 0;
-    const savedSets = payload.sets.map((s) => {
-      const ex = exMap.get(s.exerciseId);
-      if (!ex) throw new Error(`未找到动作 ID: ${s.exerciseId}`);
-      const e1rm = computeE1rm(s.weightKg, s.reps);
+    const builtSets: WorkoutSetItem[] = [];
+
+    for (const setReq of payload.sets) {
+      const exercise = state.exercises.find((e) => e.id === setReq.exerciseId);
+      if (!exercise) continue;
+
+      const completed = Boolean(setReq.completed);
+      const setType = normalizeSetType(setReq.setType);
+      const est1rm = completed ? calculateEstimated1RM(setReq.weightKg, setReq.reps) : 0;
+      const prevMax = max1rmCache.get(exercise.id) ?? 0;
+
       let isPr = false;
-      if (s.completed && s.setType !== 'WARMUP') {
-        totalVolume += s.weightKg * s.reps;
-        const prevBest = historicalMax.get(ex.id) ?? 0;
-        if (e1rm > prevBest && e1rm > 0) {
-          isPr = true;
-          historicalMax.set(ex.id, e1rm);
-        }
+      if (completed && setType !== 'WARMUP' && est1rm > prevMax) {
+        isPr = true;
+        max1rmCache.set(exercise.id, est1rm);
       }
-      return {
-        id: state.nextIds.workoutSet++,
-        exercise: ex,
-        exerciseId: ex.id,
-        setOrder: s.setOrder,
-        setType: s.setType as WorkoutSession['sets'][number]['setType'],
-        weightKg: s.weightKg,
-        reps: s.reps,
-        rpe: s.rpe,
-        estimated1rm: e1rm,
+
+      if (completed) {
+        totalVolume += setReq.weightKg * setReq.reps;
+      }
+
+      builtSets.push({
+        id: state.nextIds.set++,
+        exercise,
+        exerciseId: exercise.id,
+        setOrder: setReq.setOrder,
+        setType,
+        weightKg: setReq.weightKg,
+        reps: setReq.reps,
+        rpe: setReq.rpe,
+        estimated1rm: est1rm,
         isPr,
-        completed: s.completed
-      };
-    });
+        completed
+      });
+    }
 
     const session: WorkoutSession = {
-      id: state.nextIds.workout++,
+      id: state.nextIds.session++,
       routineId: payload.routineId,
-      name: payload.name.trim(),
-      startTime: payload.startTime,
-      endTime: payload.endTime,
-      durationSeconds: payload.durationSeconds,
-      totalVolume: Number(totalVolume.toFixed(2)),
-      notes: payload.notes || '',
-      sets: savedSets
+      name: payload.name.trim() || '力量训练',
+      startTime: toIsoLocal(startDate),
+      endTime: toIsoLocal(endDate),
+      durationSeconds: duration,
+      totalVolume: round2(totalVolume),
+      notes: payload.notes,
+      sets: builtSets
     };
 
-    state.workouts.push(session);
+    state.sessions.unshift(session);
     saveState(state);
-    return enrichWorkoutSets(state, session);
-  },
-
-  deleteWorkout(id: number) {
-    const state = loadState();
-    state.workouts = state.workouts.filter((w) => w.id !== id);
-    saveState(state);
+    return session;
   },
 
   getStats(): StatsResponse {
-    const state = loadState();
-    const sorted = [...state.workouts].sort(
-      (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
-    );
-    const totalVolumeKg = sorted.reduce((acc, w) => acc + (w.totalVolume || 0), 0);
-    const totalPrs = sorted.reduce(
-      (acc, w) => acc + w.sets.filter((s) => s.completed && s.isPr).length,
+    const sessions = this.getWorkouts();
+    const totalVolumeKg = round2(sessions.reduce((sum, s) => sum + (s.totalVolume || 0), 0));
+    const totalPrs = sessions.reduce(
+      (sum, s) => sum + s.sets.filter((st) => Boolean(st.isPr)).length,
       0
     );
-    const volumeTrend = sorted.slice(-15).map((w) => ({
-      date: w.startTime.slice(5, 10),
-      workoutName: w.name,
-      volume: Number((w.totalVolume || 0).toFixed(2))
+
+    const chronological = [...sessions].reverse();
+    const volumeTrend = chronological.map((s) => ({
+      date: formatMonthDay(s.startTime),
+      workoutName: s.name,
+      volume: s.totalVolume
     }));
+
     return {
-      totalWorkouts: sorted.length,
-      totalVolumeKg: Number(totalVolumeKg.toFixed(2)),
+      totalWorkouts: sessions.length,
+      totalVolumeKg,
       totalPrs,
       volumeTrend
     };
   },
 
-  getMuscleVolume(days = 7): WeeklyMuscleVolumeResponse {
-    const state = loadState();
-    const safeDays = Math.min(Math.max(days, 1), 90);
-    const weeks = safeDays / 7;
-    const cutoff = Date.now() - safeDays * 86400000;
+  getWeeklyMuscleVolume(rawDays: 7 | 28 = 7): WeeklyMuscleVolumeResponse {
+    const days = rawDays === 28 ? 28 : 7;
+    const weeks = days / 7;
+    const cutoffMs = Date.now() - days * 86400000;
 
-    const specs: Array<{
-      group: Exclude<MuscleGroup, 'ALL'>;
-      label: string;
-      min: number;
-      max: number;
-      high: number;
-    }> = [
-      { group: 'CHEST', label: '胸部', min: 10, max: 20, high: 22 },
-      { group: 'BACK', label: '背部', min: 10, max: 20, high: 22 },
-      { group: 'SHOULDERS', label: '肩部', min: 8, max: 16, high: 18 },
-      { group: 'LEGS', label: '腿部', min: 10, max: 20, high: 22 },
-      { group: 'ARMS', label: '手臂', min: 6, max: 14, high: 18 },
-      { group: 'CORE', label: '核心', min: 6, max: 12, high: 16 }
-    ];
+    const setCounts: Record<ConcreteMuscleGroup, number> = {
+      CHEST: 0,
+      BACK: 0,
+      SHOULDERS: 0,
+      LEGS: 0,
+      ARMS: 0,
+      CORE: 0
+    };
+    const volumeByGroup: Record<ConcreteMuscleGroup, number> = {
+      CHEST: 0,
+      BACK: 0,
+      SHOULDERS: 0,
+      LEGS: 0,
+      ARMS: 0,
+      CORE: 0
+    };
 
-    const setCounts: Record<string, number> = {};
-    const volCounts: Record<string, number> = {};
-    for (const sp of specs) {
-      setCounts[sp.group] = 0;
-      volCounts[sp.group] = 0;
-    }
+    const sessions = this.getWorkouts().filter((s) => new Date(s.startTime).getTime() >= cutoffMs);
 
-    const exMap = new Map(state.exercises.map((e) => [e.id, e]));
     let totalWorkingSets = 0;
-
-    for (const w of state.workouts) {
-      if (new Date(w.startTime).getTime() < cutoff) continue;
-      for (const s of w.sets) {
-        if (!s.completed || s.setType === 'WARMUP') continue;
-        const exId = s.exercise?.id ?? s.exerciseId;
-        const g = (exId ? exMap.get(exId)?.muscleGroup : undefined) || s.exercise?.muscleGroup;
-        if (!g) continue;
-        setCounts[g] = (setCounts[g] || 0) + 1;
-        volCounts[g] = (volCounts[g] || 0) + s.weightKg * s.reps;
+    for (const s of sessions) {
+      for (const st of s.sets) {
+        if (!st.completed || st.setType === 'WARMUP') continue;
+        const g = st.exercise?.muscleGroup;
+        if (!g || !(g in setCounts)) continue;
+        setCounts[g] += 1;
+        volumeByGroup[g] += (st.weightKg || 0) * (st.reps || 0);
         totalWorkingSets += 1;
       }
     }
 
-    const muscles: MuscleVolumeItem[] = specs.map((sp) => {
-      const ws = setCounts[sp.group] || 0;
-      const avg = Number((ws / weeks).toFixed(1));
-      const vol = Number((volCounts[sp.group] || 0).toFixed(1));
+    const lowGroups: string[] = [];
+    const highGroups: string[] = [];
+    const muscles: MuscleVolumeItem[] = CANONICAL_GROUPS.map((group) => {
+      const workingSets = setCounts[group];
+      const weeklyAvgSets = round1(workingSets / weeks);
+      const label = MUSCLE_GROUP_LABELS[group];
+
       let status: VolumeStatus;
       let advice: string;
-      if (avg < 4) {
+      if (weeklyAvgSets < 6) {
         status = 'LOW';
-        advice = `当前周均容量偏低（${avg} 组），建议本周补充 1–2 次 ${sp.label} 训练（如增加 3–4 组复合动作）。`;
-      } else if (avg < sp.min) {
+        advice = '低于最低有效容量（MEV），建议本周补充 1~2 个动作达到 8~12 组';
+        lowGroups.push(label);
+      } else if (weeklyAvgSets < 10) {
         status = 'MAINTENANCE';
-        advice = `处于维持区间（${avg} 组/周），若目标是增肌建议再补充 ${Math.max(1, Math.round(sp.min - avg))} 组。`;
-      } else if (avg <= sp.high) {
+        advice = '处于维持/起步区间，增肌期可逐步增加至 10~16 组';
+      } else if (weeklyAvgSets <= 20) {
         status = 'OPTIMAL';
-        advice = `容量理想（${avg} 组/周），保持渐进超负荷与充足睡眠恢复即可。`;
+        advice = '处于黄金增肌容量区间（MAV），保持渐进超负荷即可';
       } else {
         status = 'HIGH';
-        advice = `容量偏高（${avg} 组/周），留意酸痛与力量状态，必要时安排减载。`;
+        advice = '接近最大可恢复容量（MRV），注意关节与睡眠恢复，必要时安排减载';
+        highGroups.push(label);
       }
+
       return {
-        muscleGroup: sp.group,
-        label: sp.label,
-        workingSets: ws,
-        weeklyAvgSets: avg,
-        totalVolumeKg: vol,
+        muscleGroup: group,
+        label,
+        workingSets,
+        weeklyAvgSets,
+        totalVolumeKg: round1(volumeByGroup[group]),
         status,
-        recommendedRange: `${sp.min}-${sp.max} 组/周`,
+        recommendedRange: '10-20 组/周',
         advice
       };
     });
 
-    const lowList = muscles.filter((m) => m.status === 'LOW').map((m) => m.label);
-    const highList = muscles.filter((m) => m.status === 'HIGH').map((m) => m.label);
-    const weeklyAvgTotal = Number((totalWorkingSets / weeks).toFixed(1));
-
-    let overallAdvice: string;
+    const weeklyAvgTotalSets = round1(totalWorkingSets / weeks);
+    let overallAdvice = '';
     if (totalWorkingSets === 0) {
-      overallAdvice = `最近 ${safeDays} 天还没有记录正式组数据，点击「开始训练」记下你的第一次训练吧！`;
-    } else if (highList.length > 0 && lowList.length > 0) {
-      overallAdvice = `最近 ${safeDays} 天周均完成 ${weeklyAvgTotal} 组正式组；${highList.join('、')}容量较高，注意恢复，同时可适度加强${lowList.join('、')}。`;
-    } else if (lowList.length > 0) {
-      overallAdvice = `最近 ${safeDays} 天周均完成 ${weeklyAvgTotal} 组正式组；目前${lowList.join('、')}容量偏低，建议下次训练优先补强。`;
+      overallAdvice = `近 ${days} 天暂无有效正式组记录，先开启空白训练或新建模板开始本周第一次训练吧！`;
+    } else if (highGroups.length > 0) {
+      overallAdvice = `${highGroups.join('、')} 周容量偏高，请注意疲劳管理与睡眠恢复，避免过度训练。`;
     } else {
-      overallAdvice = `最近 ${safeDays} 天周均完成 ${weeklyAvgTotal} 组正式组，各肌群分配均衡，保持渐进超负荷节奏。`;
+      const chestAvg = muscles.find((m) => m.muscleGroup === 'CHEST')?.weeklyAvgSets ?? 0;
+      const backAvg = muscles.find((m) => m.muscleGroup === 'BACK')?.weeklyAvgSets ?? 0;
+      if (chestAvg > 0 && backAvg === 0) {
+        overallAdvice = '近期推类（胸部）容量明显高于拉类（背部），建议尽快安排一次背部拉日训练以维持肩背体态平衡。';
+      } else if (lowGroups.length > 0) {
+        overallAdvice = `当前 ${lowGroups.join('、')} 刺激组数偏低，下次训练可优先补足这些薄弱肌群。`;
+      } else {
+        overallAdvice = '各主要肌群容量分布均衡且处于高效增肌区间，继续稳步推进重量或次数！';
+      }
     }
 
     return {
-      days: safeDays,
+      days,
       totalWorkingSets,
-      weeklyAvgTotalSets: weeklyAvgTotal,
+      weeklyAvgTotalSets,
       overallAdvice,
       muscles
     };
@@ -597,17 +687,10 @@ export const localDb = {
 
   getBodyMetrics(): BodyMetric[] {
     const state = loadState();
-    return [...state.bodyMetrics].sort(
-      (a, b) => new Date(a.recordDate).getTime() - new Date(b.recordDate).getTime()
-    );
+    return [...state.bodyMetrics].sort((a, b) => a.recordDate.localeCompare(b.recordDate));
   },
 
-  createBodyMetric(payload: {
-    recordDate: string;
-    weightKg: number;
-    bodyFatPct?: number;
-    notes?: string;
-  }): BodyMetric {
+  saveBodyMetric(payload: BodyMetric): BodyMetric {
     const state = loadState();
     const existing = state.bodyMetrics.find((m) => m.recordDate === payload.recordDate);
     if (existing) {
@@ -629,100 +712,361 @@ export const localDb = {
     return created;
   },
 
-  deleteBodyMetric(id: number) {
+  exportJsonBackup(): Blob {
     const state = loadState();
-    state.bodyMetrics = state.bodyMetrics.filter((m) => m.id !== id);
-    saveState(state);
+    const payload = {
+      version: '1.0',
+      exportedAt: toIsoLocal(new Date()),
+      exercises: state.exercises.map((ex) => ({
+        name: ex.name,
+        muscleGroup: ex.muscleGroup,
+        equipment: ex.equipment,
+        isCustom: ex.isCustom,
+        notes: ex.notes,
+        datasetId: ex.datasetId,
+        imageUrl: ex.imageUrl,
+        gifUrl: ex.gifUrl,
+        primaryMuscles: ex.primaryMuscles,
+        secondaryMuscles: ex.secondaryMuscles,
+        instructions: ex.instructions,
+        tips: ex.tips,
+        attribution: ex.attribution
+      })),
+      routines: this.getRoutines().map((rt) => ({
+        name: rt.name,
+        description: rt.description,
+        createdAt: rt.createdAt,
+        exercises: rt.exercises.map((re) => ({
+          exerciseName: re.exercise.name,
+          muscleGroup: re.exercise.muscleGroup,
+          equipment: re.exercise.equipment,
+          orderIndex: re.orderIndex,
+          targetSets: re.targetSets,
+          targetReps: re.targetReps,
+          restSeconds: re.restSeconds
+        }))
+      })),
+      workouts: this.getWorkouts().map((ws) => ({
+        name: ws.name,
+        startTime: ws.startTime,
+        endTime: ws.endTime,
+        durationSeconds: ws.durationSeconds,
+        totalVolume: ws.totalVolume,
+        notes: ws.notes,
+        sets: ws.sets.map((st) => ({
+          exerciseName: st.exercise?.name ?? '',
+          muscleGroup: st.exercise?.muscleGroup ?? 'CHEST',
+          equipment: st.exercise?.equipment ?? 'BARBELL',
+          setOrder: st.setOrder,
+          setType: st.setType,
+          weightKg: st.weightKg,
+          reps: st.reps,
+          rpe: st.rpe,
+          estimated1rm: st.estimated1rm,
+          isPr: st.isPr,
+          completed: st.completed
+        }))
+      })),
+      bodyMetrics: this.getBodyMetrics().map((bm) => ({
+        recordDate: bm.recordDate,
+        weightKg: bm.weightKg,
+        bodyFatPct: bm.bodyFatPct,
+        notes: bm.notes
+      }))
+    };
+
+    return new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
   },
 
-  exportWorkoutsCsv(): string {
-    const state = loadState();
-    const lines = ['"workout_id","workout_name","start_time","exercise_name","muscle_group","set_order","set_type","weight_kg","reps","rpe","completed","is_pr","volume_kg"'];
-    for (const w of state.workouts) {
-      for (const s of w.sets) {
-        const vol = s.completed && s.setType !== 'WARMUP' ? (s.weightKg * s.reps).toFixed(2) : '0.00';
-        const row = [
-          w.id,
-          `"${(w.name || '').replace(/"/g, '""')}"`,
-          w.startTime,
-          `"${(s.exercise?.name || '').replace(/"/g, '""')}"`,
-          s.exercise?.muscleGroup || '',
-          s.setOrder,
-          s.setType,
-          s.weightKg,
-          s.reps,
-          s.rpe ?? '',
-          s.completed,
-          Boolean(s.isPr),
-          vol
-        ].join(',');
-        lines.push(row);
+  exportCsvWorkouts(): Blob {
+    const lines: string[] = [
+      '\uFEFF训练日期,训练名称,训练时长(分钟),动作名称,主练肌群,器械类型,组序号,组类型,重量(kg),次数,RPE,预估1RM(kg),是否PR,训练备注'
+    ];
+    for (const s of this.getWorkouts()) {
+      const dateStr = s.startTime.replace('T', ' ').slice(0, 16);
+      const durationMin = Math.round((s.durationSeconds || 0) / 60);
+      for (const st of s.sets) {
+        lines.push(
+          [
+            escapeCsv(dateStr),
+            escapeCsv(s.name),
+            String(durationMin),
+            escapeCsv(st.exercise?.name ?? ''),
+            escapeCsv(st.exercise?.muscleGroup ?? ''),
+            escapeCsv(st.exercise?.equipment ?? ''),
+            String(st.setOrder ?? 1),
+            escapeCsv(st.setType),
+            String(st.weightKg ?? 0),
+            String(st.reps ?? 0),
+            st.rpe != null ? String(st.rpe) : '',
+            String(st.estimated1rm ?? 0),
+            st.isPr ? 'PR' : '',
+            escapeCsv(s.notes)
+          ].join(',')
+        );
       }
     }
-    return lines.join('\n');
+    return new Blob([lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
   },
 
-  exportJsonBackup(): string {
-    return JSON.stringify(loadState(), null, 2);
-  },
-
-  importJsonBackup(raw: string): { workouts: number; routines: number; metrics: number } {
-    const parsed = JSON.parse(raw) as Partial<LocalDbState>;
-    if (!parsed || !Array.isArray(parsed.exercises) || !Array.isArray(parsed.workouts)) {
-      throw new Error('备份文件格式无效，缺少必要的动作或训练记录字段');
+  importJsonBackup(raw: unknown, mode: 'MERGE' | 'OVERWRITE' = 'MERGE'): ImportSummary {
+    if (!raw || typeof raw !== 'object') {
+      throw new Error('无效的备份文件格式');
     }
-    const maxEx = Math.max(16, ...parsed.exercises.map((e) => e.id || 0));
-    const routines = Array.isArray(parsed.routines) ? parsed.routines : [];
-    const maxR = Math.max(0, ...routines.map((r) => r.id || 0));
-    const maxRe = Math.max(
-      0,
-      ...routines.flatMap((r) => (r.exercises || []).map((re) => re.id || 0))
-    );
-    const maxW = Math.max(0, ...parsed.workouts.map((w) => w.id || 0));
-    const maxWs = Math.max(
-      0,
-      ...parsed.workouts.flatMap((w) => (w.sets || []).map((s) => s.id || 0))
-    );
-    const bodyMetrics = Array.isArray(parsed.bodyMetrics) ? parsed.bodyMetrics : [];
-    const maxM = Math.max(0, ...bodyMetrics.map((m) => m.id || 0));
-
-    const next: LocalDbState = {
-      version: 3,
-      initialized: true,
-      nextIds: {
-        exercise: maxEx + 1,
-        routine: maxR + 1,
-        routineExercise: maxRe + 1,
-        workout: maxW + 1,
-        workoutSet: maxWs + 1,
-        bodyMetric: maxM + 1
-      },
-      exercises: parsed.exercises,
-      routines,
-      workouts: parsed.workouts,
-      bodyMetrics
+    const payload = raw as {
+      exercises?: Array<{
+        name?: string;
+        muscleGroup?: string;
+        equipment?: string;
+        isCustom?: boolean;
+        notes?: string;
+        datasetId?: string;
+        imageUrl?: string;
+        gifUrl?: string;
+        primaryMuscles?: MuscleId[];
+        secondaryMuscles?: MuscleId[];
+        instructions?: string[];
+        tips?: string[];
+        attribution?: string;
+      }>;
+      routines?: Array<{
+        name?: string;
+        description?: string;
+        createdAt?: string;
+        exercises?: Array<{
+          exerciseName?: string;
+          muscleGroup?: string;
+          equipment?: string;
+          orderIndex?: number;
+          targetSets?: number;
+          targetReps?: string;
+          restSeconds?: number;
+        }>;
+      }>;
+      workouts?: Array<{
+        name?: string;
+        startTime?: string;
+        endTime?: string;
+        durationSeconds?: number;
+        totalVolume?: number;
+        notes?: string;
+        sets?: Array<{
+          exerciseName?: string;
+          muscleGroup?: string;
+          equipment?: string;
+          setOrder?: number;
+          setType?: string;
+          weightKg?: number;
+          reps?: number;
+          rpe?: number;
+          estimated1rm?: number;
+          isPr?: boolean;
+          completed?: boolean;
+        }>;
+      }>;
+      bodyMetrics?: Array<{
+        recordDate?: string;
+        weightKg?: number;
+        bodyFatPct?: number;
+        notes?: string;
+      }>;
     };
-    enrichExistingExercises(next);
-    saveState(next);
-    return {
-      workouts: next.workouts.length,
-      routines: next.routines.length,
-      metrics: next.bodyMetrics.length
-    };
-  },
 
-  clearWorkoutData() {
-    const state = loadState();
-    state.workouts = [];
-    state.bodyMetrics = [];
-    state.nextIds.workout = 1;
-    state.nextIds.workoutSet = 1;
-    state.nextIds.bodyMetric = 1;
+    const overwrite = mode === 'OVERWRITE';
+    const state: LocalDbState = overwrite
+      ? {
+          initialized: true,
+          nextIds: { exercise: 1, routine: 1, routineExercise: 1, session: 1, set: 1, bodyMetric: 1 },
+          exercises: [],
+          routines: [],
+          sessions: [],
+          bodyMetrics: []
+        }
+      : loadState();
+
+    const exMap = new Map<string, Exercise>();
+    for (const ex of state.exercises) {
+      exMap.set(ex.name.trim().toLowerCase(), ex);
+    }
+
+    const resolveOrCreateEx = (name?: string, muscleGroup?: string, equipment?: string): Exercise | null => {
+      if (!name || !name.trim()) return null;
+      const key = name.trim().toLowerCase();
+      const hit = exMap.get(key);
+      if (hit) return hit;
+      const group = normalizeMuscleGroup(muscleGroup);
+      const defaults = getDefaultMusclesForGroup(group);
+      const created: Exercise = {
+        id: state.nextIds.exercise++,
+        name: name.trim(),
+        muscleGroup: group,
+        equipment: (equipment || 'BARBELL').toUpperCase(),
+        isCustom: true,
+        primaryMuscles: defaults.primary,
+        secondaryMuscles: defaults.secondary
+      };
+      state.exercises.push(created);
+      exMap.set(key, created);
+      return created;
+    };
+
+    let exercisesImported = 0;
+    for (const eb of payload.exercises ?? []) {
+      if (!eb.name || !eb.name.trim()) continue;
+      const key = eb.name.trim().toLowerCase();
+      if (!exMap.has(key)) {
+        const group = normalizeMuscleGroup(eb.muscleGroup);
+        const defaults = getDefaultMusclesForGroup(group);
+        const created: Exercise = {
+          id: state.nextIds.exercise++,
+          name: eb.name.trim(),
+          muscleGroup: group,
+          equipment: (eb.equipment || 'BARBELL').toUpperCase(),
+          isCustom: eb.isCustom ?? true,
+          notes: eb.notes,
+          datasetId: eb.datasetId,
+          imageUrl: eb.imageUrl,
+          gifUrl: eb.gifUrl,
+          primaryMuscles:
+            eb.primaryMuscles && eb.primaryMuscles.length > 0
+              ? eb.primaryMuscles
+              : defaults.primary,
+          secondaryMuscles: eb.secondaryMuscles ?? defaults.secondary,
+          instructions: eb.instructions,
+          tips: eb.tips,
+          attribution: eb.attribution
+        };
+        state.exercises.push(created);
+        exMap.set(key, created);
+        exercisesImported++;
+      }
+    }
+
+    const existingRoutineNames = new Set(state.routines.map((r) => r.name.trim().toLowerCase()));
+    let routinesImported = 0;
+    for (const rb of payload.routines ?? []) {
+      if (!rb.name || !rb.name.trim()) continue;
+      const rKey = rb.name.trim().toLowerCase();
+      if (!overwrite && existingRoutineNames.has(rKey)) continue;
+
+      const exList = (rb.exercises ?? [])
+        .map((reb, idx) => {
+          const ex = resolveOrCreateEx(reb.exerciseName, reb.muscleGroup, reb.equipment);
+          if (!ex) return null;
+          return {
+            id: state.nextIds.routineExercise++,
+            exercise: ex,
+            orderIndex: reb.orderIndex ?? idx,
+            targetSets: reb.targetSets ?? 3,
+            targetReps: reb.targetReps ?? '8-12',
+            restSeconds: reb.restSeconds ?? 90
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      state.routines.push({
+        id: state.nextIds.routine++,
+        name: rb.name.trim(),
+        description: rb.description,
+        createdAt: rb.createdAt || toIsoLocal(new Date()),
+        exercises: exList
+      });
+      existingRoutineNames.add(rKey);
+      routinesImported++;
+    }
+
+    const fp = (name: string, start: string) => `${name.trim().toLowerCase()}|${start.slice(0, 16)}`;
+    const existingWorkoutKeys = new Set(state.sessions.map((s) => fp(s.name, s.startTime)));
+    let workoutsImported = 0;
+
+    const sortedWorkouts = [...(payload.workouts ?? [])].sort((a, b) =>
+      (a.startTime || '').localeCompare(b.startTime || '')
+    );
+
+    for (const wb of sortedWorkouts) {
+      if (!wb.name || !wb.name.trim()) continue;
+      const startTime = wb.startTime || toIsoLocal(new Date());
+      const key = fp(wb.name, startTime);
+      if (!overwrite && existingWorkoutKeys.has(key)) continue;
+
+      const durationSeconds = wb.durationSeconds ?? 2700;
+      const endTime =
+        wb.endTime || toIsoLocal(new Date(new Date(startTime).getTime() + durationSeconds * 1000));
+
+      let totalVol = 0;
+      const sets: WorkoutSetItem[] = [];
+      (wb.sets ?? []).forEach((sb, idx) => {
+        const ex = resolveOrCreateEx(sb.exerciseName, sb.muscleGroup, sb.equipment);
+        if (!ex) return;
+        const weightKg = Number(sb.weightKg) || 0;
+        const reps = Number(sb.reps) || 0;
+        const completed = sb.completed ?? true;
+        const est1rm =
+          sb.estimated1rm != null
+            ? Number(sb.estimated1rm)
+            : completed
+            ? calculateEstimated1RM(weightKg, reps)
+            : 0;
+        if (completed) totalVol += weightKg * reps;
+
+        sets.push({
+          id: state.nextIds.set++,
+          exercise: ex,
+          exerciseId: ex.id,
+          setOrder: sb.setOrder ?? idx + 1,
+          setType: normalizeSetType(sb.setType),
+          weightKg,
+          reps,
+          rpe: sb.rpe,
+          estimated1rm: est1rm,
+          isPr: Boolean(sb.isPr),
+          completed
+        });
+      });
+
+      state.sessions.push({
+        id: state.nextIds.session++,
+        name: wb.name.trim(),
+        startTime,
+        endTime,
+        durationSeconds,
+        totalVolume: wb.totalVolume != null ? round2(Number(wb.totalVolume)) : round2(totalVol),
+        notes: wb.notes,
+        sets
+      });
+      existingWorkoutKeys.add(key);
+      workoutsImported++;
+    }
+
+    let bodyMetricsImported = 0;
+    for (const bmb of payload.bodyMetrics ?? []) {
+      if (!bmb.recordDate || bmb.weightKg == null) continue;
+      const hit = state.bodyMetrics.find((m) => m.recordDate === bmb.recordDate);
+      if (hit) {
+        hit.weightKg = Number(bmb.weightKg);
+        hit.bodyFatPct = bmb.bodyFatPct != null ? Number(bmb.bodyFatPct) : undefined;
+        hit.notes = bmb.notes;
+      } else {
+        state.bodyMetrics.push({
+          id: state.nextIds.bodyMetric++,
+          recordDate: bmb.recordDate,
+          weightKg: Number(bmb.weightKg),
+          bodyFatPct: bmb.bodyFatPct != null ? Number(bmb.bodyFatPct) : undefined,
+          notes: bmb.notes
+        });
+      }
+      bodyMetricsImported++;
+    }
+
+    enrichExistingExercises(state);
+    syncExerciseRefs(state);
     saveState(state);
-  },
-
-  resetAllLocalData() {
-    const clean = createCleanState();
-    saveState(clean);
+    return {
+      mode,
+      exercisesImported,
+      routinesImported,
+      workoutsImported,
+      bodyMetricsImported
+    };
   }
 };

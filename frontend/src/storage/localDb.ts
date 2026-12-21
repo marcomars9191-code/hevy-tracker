@@ -1,8 +1,8 @@
 import {
   BodyMetric,
-  ConcreteMuscleGroup,
   Exercise,
   MUSCLE_GROUP_LABELS,
+  MuscleGroup,
   MuscleId,
   MuscleVolumeItem,
   SetType,
@@ -14,11 +14,10 @@ import {
   WorkoutSetItem
 } from '../types/workout';
 import type { ImportSummary } from '../api/client';
-import {
-  getBuiltInGuidePatch,
-  getDefaultMusclesForGroup,
-  isAllLegacyMuscleIds
-} from '../data/exerciseGuides';
+import { getBuiltInGuidePatch, getDefaultMusclesForGroup } from '../data/exerciseGuides';
+import { buildExerciseSearchBlob, matchesSearchBlob } from '../data/exerciseTranslator';
+
+type ConcreteMuscleGroup = Exclude<MuscleGroup, 'ALL'>;
 
 interface LocalDbState {
   initialized: boolean;
@@ -123,7 +122,7 @@ function buildSeedState(): LocalDbState {
     const ex: Exercise = {
       id: state.nextIds.exercise++,
       name,
-      englishName: guide?.englishName,
+      nameEn: guide?.nameEn,
       muscleGroup,
       equipment,
       isCustom: false,
@@ -145,14 +144,14 @@ function buildSeedState(): LocalDbState {
   addEx('上斜哑铃卧推', 'CHEST', 'DUMBBELL', '30度上斜凳，侧重上胸');
   addEx('龙门架绳索夹胸', 'CHEST', 'CABLE', '顶峰收缩1秒');
 
-  addEx('上斜凳胸部支撑划船', 'BACK', 'DUMBBELL', '减少下背代偿，专注中下斜方与菱形肌');
+  addEx('上斜凳胸部支撑划船', 'BACK', 'DUMBBELL', '减少下背代偿，专注中下斜方与背阔');
   addEx('坐姿绳索划船', 'BACK', 'CABLE', '保持胸椎挺直，肘部贴近躯干');
   addEx('单臂高位下拉', 'BACK', 'CABLE', '改善左右两侧肩胛活动度不对称');
   addEx('引体向上', 'BACK', 'BODYWEIGHT');
 
   addEx('站姿杠铃推举', 'SHOULDERS', 'BARBELL');
   addEx('哑铃侧平举', 'SHOULDERS', 'DUMBBELL', '微屈肘，肩胛平面抬起');
-  addEx('绳索面拉', 'SHOULDERS', 'CABLE', '强化三角肌后束与中下斜方肌');
+  addEx('绳索面拉', 'SHOULDERS', 'CABLE', '强化三角肌后束与肩袖肌群');
 
   addEx('杠铃深蹲', 'LEGS', 'BARBELL');
   addEx('罗马尼亚硬拉 (RDL)', 'LEGS', 'BARBELL');
@@ -165,19 +164,23 @@ function buildSeedState(): LocalDbState {
   return state;
 }
 
+function hasLegacyCoarseMuscle(list?: MuscleId[]): boolean {
+  return Boolean(list && list.some((m) => m === 'shoulders' || m === 'traps'));
+}
+
 /**
- * 非破坏性自动补全升级：
- * - 为老版本内置动作补全图解、英文匹配名、训练步骤与注意事项；
- * - 若动作仍停留在旧版粗粒度肌群 ID（chest/shoulders/traps/upper_back/abs），
- *   自动无损细化升级至 25 部位精细肌群 ID，绝不覆盖用户手动修改过的细化配置。
+ * 非破坏性自动补全与精细肌群升级：
+ * - 为老版本缺少图解、步骤或注意事项的内置动作自动补全
+ * - 将旧版粗粒度肌群标识（shoulders / traps 及未细分的内置动作）无损升级至 26 项细分肌群
+ * - 绝不覆盖用户自定义动作与历史记录
  */
 function enrichExistingExercises(state: LocalDbState): boolean {
   let changed = false;
   for (const ex of state.exercises) {
     const guide = getBuiltInGuidePatch(ex.name);
     if (guide) {
-      if (!ex.englishName && guide.englishName) {
-        ex.englishName = guide.englishName;
+      if (!ex.nameEn && guide.nameEn) {
+        ex.nameEn = guide.nameEn;
         changed = true;
       }
       if (!ex.datasetId && guide.datasetId) {
@@ -192,17 +195,26 @@ function enrichExistingExercises(state: LocalDbState): boolean {
         ex.gifUrl = guide.gifUrl;
         changed = true;
       }
-      if (isAllLegacyMuscleIds(ex.primaryMuscles) && guide.primaryMuscles.length > 0) {
+
+      const needsBuiltInRefine =
+        !ex.primaryMuscles ||
+        ex.primaryMuscles.length === 0 ||
+        hasLegacyCoarseMuscle(ex.primaryMuscles) ||
+        (!ex.isCustom &&
+          ((ex.name === '上斜哑铃卧推' && !ex.primaryMuscles.includes('upper_chest')) ||
+            (ex.name === '悬垂举腿' && !ex.primaryMuscles.includes('lower_abs')) ||
+            (ex.name === '绳索面拉' && !ex.primaryMuscles.includes('mid_lower_traps')) ||
+            (ex.name === '上斜凳胸部支撑划船' && !ex.primaryMuscles.includes('mid_lower_traps'))));
+
+      if (needsBuiltInRefine && guide.primaryMuscles.length > 0) {
         ex.primaryMuscles = [...guide.primaryMuscles];
         ex.secondaryMuscles = [...guide.secondaryMuscles];
         changed = true;
-      } else if (
-        (!ex.secondaryMuscles || ex.secondaryMuscles.length === 0) &&
-        guide.secondaryMuscles.length > 0
-      ) {
+      } else if (hasLegacyCoarseMuscle(ex.secondaryMuscles)) {
         ex.secondaryMuscles = [...guide.secondaryMuscles];
         changed = true;
       }
+
       if ((!ex.instructions || ex.instructions.length === 0) && guide.instructions.length > 0) {
         ex.instructions = [...guide.instructions];
         changed = true;
@@ -296,21 +308,27 @@ export const localDb = {
     const state = loadState();
     const hasGroup = Boolean(muscleGroup && muscleGroup.trim() && muscleGroup.toUpperCase() !== 'ALL');
     const hasKey = Boolean(keyword && keyword.trim());
-    const keyLower = (keyword || '').trim().toLowerCase();
 
     return state.exercises.filter((ex) => {
       const matchG = !hasGroup || ex.muscleGroup.toUpperCase() === muscleGroup!.toUpperCase();
-      const matchK =
-        !hasKey ||
-        ex.name.toLowerCase().includes(keyLower) ||
-        (ex.englishName || '').toLowerCase().includes(keyLower);
-      return matchG && matchK;
+      if (!matchG) return false;
+      if (!hasKey) return true;
+      const blob = buildExerciseSearchBlob({
+        name: ex.name,
+        nameEn: ex.nameEn,
+        muscleGroup: ex.muscleGroup,
+        equipment: ex.equipment,
+        primaryMuscles: ex.primaryMuscles,
+        secondaryMuscles: ex.secondaryMuscles,
+        notes: ex.notes
+      });
+      return matchesSearchBlob(blob, keyword!);
     });
   },
 
   createExercise(payload: {
     name: string;
-    englishName?: string;
+    nameEn?: string;
     muscleGroup: string;
     equipment: string;
     notes?: string;
@@ -333,7 +351,7 @@ export const localDb = {
     const created: Exercise = {
       id: state.nextIds.exercise++,
       name: nameTrimmed,
-      englishName: payload.englishName?.trim() || undefined,
+      nameEn: payload.nameEn?.trim() || undefined,
       muscleGroup: group,
       equipment: (payload.equipment || 'DUMBBELL').toUpperCase(),
       isCustom: true,
@@ -735,7 +753,7 @@ export const localDb = {
       exportedAt: toIsoLocal(new Date()),
       exercises: state.exercises.map((ex) => ({
         name: ex.name,
-        englishName: ex.englishName,
+        nameEn: ex.nameEn,
         muscleGroup: ex.muscleGroup,
         equipment: ex.equipment,
         isCustom: ex.isCustom,
@@ -833,7 +851,7 @@ export const localDb = {
     const payload = raw as {
       exercises?: Array<{
         name?: string;
-        englishName?: string;
+        nameEn?: string;
         muscleGroup?: string;
         equipment?: string;
         isCustom?: boolean;
@@ -938,7 +956,7 @@ export const localDb = {
         const created: Exercise = {
           id: state.nextIds.exercise++,
           name: eb.name.trim(),
-          englishName: eb.englishName,
+          nameEn: eb.nameEn,
           muscleGroup: group,
           equipment: (eb.equipment || 'BARBELL').toUpperCase(),
           isCustom: eb.isCustom ?? true,

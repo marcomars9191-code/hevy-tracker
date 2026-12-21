@@ -33,7 +33,7 @@ export interface BuiltInExerciseGuide {
 }
 
 /**
- * 16 个内置力量动作的精细解剖肌群映射、分步训练方法与注意事项。
+ * 16 个内置力量动作的完整精细肌群解剖映射、分步训练方法与注意事项。
  * 其中 4 个动作的 verifiedMediaId 直接来自 hasaneyldrm/exercises-dataset README 核验，
  * 其余动作可在「在线图库」中一键拉取 exercises.json 自动精准匹配。
  */
@@ -42,7 +42,7 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
     verifiedMediaId: '0025-EIeI8Vf',
     englishMatchCandidates: ['barbell bench press'],
     primaryMuscles: ['chest'],
-    secondaryMuscles: ['front_delts', 'triceps'],
+    secondaryMuscles: ['upper_chest', 'front_delts', 'triceps'],
     instructions: [
       '仰卧在平板卧推凳上，双眼大致位于杠铃正下方，双脚稳稳踩实地面。',
       '收紧肩胛骨后缩下沉，胸椎微挺保持自然腰弓，双手略宽于肩全握杠铃。',
@@ -59,8 +59,8 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
   },
   上斜哑铃卧推: {
     englishMatchCandidates: ['dumbbell incline bench press'],
-    primaryMuscles: ['upper_chest'],
-    secondaryMuscles: ['chest', 'front_delts', 'triceps'],
+    primaryMuscles: ['upper_chest', 'chest'],
+    secondaryMuscles: ['front_delts', 'triceps'],
     instructions: [
       '将训练凳调至 30° 左右上斜角，双手各持哑铃坐在凳上并置于大腿前侧。',
       '借大腿轻抬配合仰卧顺势将哑铃带到胸上方，双脚踩稳、肩胛后缩下沉。',
@@ -77,7 +77,7 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
   龙门架绳索夹胸: {
     englishMatchCandidates: ['cable standing fly', 'cable chest fly', 'cable crossover'],
     primaryMuscles: ['chest'],
-    secondaryMuscles: ['front_delts'],
+    secondaryMuscles: ['upper_chest', 'lower_chest', 'front_delts'],
     instructions: [
       '将两侧滑轮调整到肩高或略高于肩，双手握把向前迈出半步形成弓步站姿。',
       '挺胸沉肩，核心收紧，双臂微屈肘向两侧展开至胸肌产生明显牵拉感。',
@@ -93,8 +93,8 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
   },
   上斜凳胸部支撑划船: {
     englishMatchCandidates: ['dumbbell incline row', 'chest supported dumbbell row'],
-    primaryMuscles: ['rhomboids', 'mid_lower_traps', 'lats'],
-    secondaryMuscles: ['rear_delts', 'upper_traps', 'biceps'],
+    primaryMuscles: ['upper_back', 'mid_lower_traps', 'lats'],
+    secondaryMuscles: ['rear_delts', 'biceps'],
     instructions: [
       '将哑铃凳调至 30°–45°，俯身将胸部贴稳靠垫，下巴微收保持颈椎中立。',
       '双手自然垂握哑铃，先让肩胛骨微向前展充分拉长中上背肌群。',
@@ -110,7 +110,7 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
   },
   坐姿绳索划船: {
     englishMatchCandidates: ['cable seated row', 'seated cable row'],
-    primaryMuscles: ['lats', 'rhomboids'],
+    primaryMuscles: ['lats', 'upper_back'],
     secondaryMuscles: ['mid_lower_traps', 'rear_delts', 'biceps', 'lower_back'],
     instructions: [
       '坐在器械上双脚蹬稳踏板，膝关节保持微屈不锁死，挺直胸椎坐稳。',
@@ -128,7 +128,7 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
   单臂高位下拉: {
     englishMatchCandidates: ['cable one arm pulldown', 'one arm lat pulldown'],
     primaryMuscles: ['lats'],
-    secondaryMuscles: ['mid_lower_traps', 'biceps', 'obliques'],
+    secondaryMuscles: ['upper_back', 'mid_lower_traps', 'biceps', 'obliques'],
     instructions: [
       '在高位滑轮安装单手 D 型握把，侧坐或半跪在器械下方，另一只手扶住靠垫或髋部稳定躯干。',
       '手臂高举完全伸展，略微侧倾或保持脊柱中立，感受单侧背阔肌从腋下到腰侧的完整拉伸。',
@@ -146,7 +146,7 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
     verifiedMediaId: '0652-lBDjFxJ',
     englishMatchCandidates: ['pull-up', 'pull up'],
     primaryMuscles: ['lats'],
-    secondaryMuscles: ['rhomboids', 'mid_lower_traps', 'biceps', 'forearms', 'abs'],
+    secondaryMuscles: ['upper_back', 'mid_lower_traps', 'biceps', 'forearms', 'abs'],
     instructions: [
       '正握单杠，握距略宽于肩，身体自然悬垂，双脚微交叉或并拢略收腹保持躯干稳定。',
       '启动第一步先主动「沉肩」（肩胛骨下压回缩），不要直接弯手臂。',
@@ -161,9 +161,13 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
     ]
   },
   站姿杠铃推举: {
-    englishMatchCandidates: ['barbell standing overhead press', 'barbell overhead press', 'barbell military press'],
-    primaryMuscles: ['front_delts', 'side_delts'],
-    secondaryMuscles: ['triceps', 'upper_traps', 'abs', 'serratus'],
+    englishMatchCandidates: [
+      'barbell standing overhead press',
+      'barbell overhead press',
+      'barbell military press'
+    ],
+    primaryMuscles: ['front_delts'],
+    secondaryMuscles: ['side_delts', 'triceps', 'upper_traps', 'abs', 'upper_back'],
     instructions: [
       '从卧推/深蹲架取杠于锁骨前侧，握距略宽于肩，手腕中立、前臂几乎垂直地面。',
       '双脚与肩同宽站稳，夹紧臀部并收紧核心，肋骨下沉避免顶腰。',
@@ -197,8 +201,8 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
   },
   绳索面拉: {
     englishMatchCandidates: ['cable face pull', 'cable rear delt row (with rope)'],
-    primaryMuscles: ['rear_delts', 'rotator_cuff'],
-    secondaryMuscles: ['mid_lower_traps', 'rhomboids', 'biceps'],
+    primaryMuscles: ['rear_delts', 'mid_lower_traps'],
+    secondaryMuscles: ['rotator_cuff', 'upper_back', 'biceps'],
     instructions: [
       '将龙门架滑轮调至额头或略高于眼睛的位置，装上双头绳索，双手对握（或拇指朝后握持）。',
       '后退 1–2 步拉直绳索，呈微屈膝站稳或弓步站姿，收紧核心不后仰。',
@@ -300,8 +304,8 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
   },
   悬垂举腿: {
     englishMatchCandidates: ['hanging leg raise'],
-    primaryMuscles: ['abs'],
-    secondaryMuscles: ['obliques', 'forearms'],
+    primaryMuscles: ['lower_abs'],
+    secondaryMuscles: ['abs', 'obliques', 'forearms'],
     instructions: [
       '双手正握单杠略宽于肩，身体自然悬垂并略微沉肩收紧上背避免晃动。',
       '先做轻微骨盆后倾，收紧腹部核心稳定躯干。',
@@ -318,186 +322,31 @@ export const BUILT_IN_EXERCISE_GUIDES: Record<string, BuiltInExerciseGuide> = {
 };
 
 /**
- * 将 exercises-dataset 的英文肌群名映射为精细 MuscleId
- * （无动作上下文时的基础映射）
+ * 将 exercises-dataset 的英文肌群名映射为精细 MuscleId（兼容调用）
  */
 export function mapDatasetMuscleToIds(raw?: string | null): MuscleId[] {
   if (!raw) return [];
   const k = raw.trim().toLowerCase();
-  if (k.includes('serratus')) return ['serratus'];
-  if (k.includes('upper chest')) return ['upper_chest'];
-  if (k.includes('pectoral') || k.includes('chest')) return ['chest'];
-  if (k.includes('rotator cuff')) return ['rotator_cuff'];
-  if (k.includes('rear delt') || k.includes('posterior delt')) return ['rear_delts'];
-  if (k.includes('lateral delt') || k.includes('middle delt') || k.includes('side delt')) return ['side_delts'];
-  if (k.includes('anterior delt') || k.includes('front delt')) return ['front_delts'];
+  if (k.includes('pectoral') || k.includes('chest') || k.includes('serratus')) return ['chest'];
+  if (k.includes('rear delt')) return ['rear_delts'];
   if (k.includes('delt') || k.includes('shoulder')) return ['front_delts', 'side_delts'];
-  if (k.includes('levator')) return ['upper_traps'];
-  if (k.includes('lower trap') || k.includes('middle trap') || k.includes('mid trap')) return ['mid_lower_traps'];
-  if (k.includes('upper trap')) return ['upper_traps'];
-  if (k.includes('trap')) return ['upper_traps', 'mid_lower_traps'];
-  if (k.includes('rhomboid')) return ['rhomboids'];
+  if (k.includes('trap') || k.includes('levator')) return ['upper_traps'];
   if (k.includes('lat')) return ['lats'];
-  if (k.includes('upper back') || k === 'back') return ['rhomboids', 'mid_lower_traps'];
+  if (k.includes('upper back') || k.includes('rhomboid') || k === 'back') return ['upper_back'];
   if (k.includes('spine') || k.includes('lower back') || k.includes('erector')) return ['lower_back'];
   if (k.includes('brachialis')) return ['brachialis'];
   if (k.includes('bicep')) return ['biceps'];
   if (k.includes('tricep')) return ['triceps'];
   if (k.includes('forearm') || k.includes('wrist')) return ['forearms'];
   if (k.includes('oblique')) return ['obliques'];
-  if (k.includes('abductor') || k.includes('gluteus medius') || k.includes('gluteus minimus')) return ['hip_abductors'];
   if (k.includes('ab') || k.includes('core') || k.includes('waist')) return ['abs'];
+  if (k.includes('abductor')) return ['abductors'];
+  if (k.includes('adductor')) return ['adductors'];
   if (k.includes('glute')) return ['glutes'];
   if (k.includes('quad')) return ['quads'];
   if (k.includes('hamstring')) return ['hamstrings'];
-  if (k.includes('adductor')) return ['adductors'];
-  if (k.includes('calve') || k.includes('calf') || k.includes('soleus') || k.includes('gastroc')) return ['calves'];
+  if (k.includes('calve') || k.includes('calf') || k.includes('soleus')) return ['calves'];
   return [];
-}
-
-/**
- * 结合英文动作名语义 + target + secondary_muscles 推断更精确的 24 项细分肌群。
- * 例如把泛化的 `delts` 精准拆分为 三角肌前束/中束/后束/肩袖，
- * 把泛化的 `traps` 拆分为 上斜方肌 / 中下斜方肌，把 `pectorals` + `incline` 拆分为 上胸。
- */
-export function inferRefinedMuscles(
-  target: string,
-  secondaryRaw: string[],
-  exerciseNameEn: string
-): { primary: MuscleId[]; secondary: MuscleId[] } {
-  const n = (exerciseNameEn || '').toLowerCase();
-  const t = (target || '').toLowerCase();
-
-  const primary = new Set<MuscleId>();
-  const secondary = new Set<MuscleId>();
-
-  const addPrim = (...ids: MuscleId[]) => ids.forEach((id) => primary.add(id));
-  const addSec = (...ids: MuscleId[]) => ids.forEach((id) => secondary.add(id));
-
-  // 1) 主目标肌群语义细分
-  if (t.includes('pectoral') || t.includes('chest')) {
-    if (n.includes('incline') || n.includes('low-to-high') || n.includes('low to high') || n.includes('reverse grip')) {
-      addPrim('upper_chest');
-      addSec('chest', 'front_delts');
-    } else {
-      addPrim('chest');
-      if (n.includes('press') || n.includes('push-up') || n.includes('push up') || n.includes('dip')) {
-        addSec('front_delts');
-      }
-    }
-  } else if (t.includes('delt') || t.includes('shoulder')) {
-    if (
-      n.includes('external rotation') ||
-      n.includes('internal rotation') ||
-      n.includes('cuban') ||
-      n.includes('rotator')
-    ) {
-      addPrim('rotator_cuff');
-      addSec('rear_delts');
-    } else if (n.includes('face pull')) {
-      addPrim('rear_delts', 'rotator_cuff');
-      addSec('mid_lower_traps', 'rhomboids');
-    } else if (
-      n.includes('rear') ||
-      n.includes('posterior') ||
-      n.includes('reverse fly') ||
-      n.includes('reverse pec') ||
-      n.includes('bent over') ||
-      n.includes('bent-over') ||
-      n.includes('prone')
-    ) {
-      addPrim('rear_delts');
-      addSec('rhomboids', 'mid_lower_traps');
-    } else if (n.includes('lateral raise') || n.includes('side raise') || n.includes('upright row')) {
-      addPrim('side_delts');
-      addSec('upper_traps');
-    } else if (n.includes('front raise') || n.includes('anterior')) {
-      addPrim('front_delts');
-      addSec('upper_chest');
-    } else if (n.includes('press') || n.includes('arnold') || n.includes('military') || n.includes('overhead')) {
-      addPrim('front_delts', 'side_delts');
-      addSec('triceps', 'upper_traps');
-    } else {
-      addPrim('front_delts', 'side_delts');
-    }
-  } else if (t.includes('trap') || t.includes('levator')) {
-    if (n.includes('shrug') || n.includes('upright') || n.includes('neck') || t.includes('levator')) {
-      addPrim('upper_traps');
-    } else if (
-      n.includes('y-raise') ||
-      n.includes('y raise') ||
-      n.includes('prone') ||
-      n.includes('lower') ||
-      n.includes('middle') ||
-      n.includes('row') ||
-      n.includes('retraction')
-    ) {
-      addPrim('mid_lower_traps');
-      addSec('rhomboids');
-    } else {
-      addPrim('upper_traps', 'mid_lower_traps');
-    }
-  } else if (t.includes('upper back') || t.includes('rhomboid')) {
-    if (n.includes('face pull')) {
-      addPrim('rear_delts', 'rotator_cuff', 'mid_lower_traps');
-    } else if (n.includes('row') || n.includes('pull apart') || n.includes('reverse fly') || n.includes('retract')) {
-      addPrim('rhomboids', 'mid_lower_traps');
-      if (n.includes('wide') || n.includes('high') || n.includes('rear')) addSec('rear_delts');
-    } else if (n.includes('shrug')) {
-      addPrim('upper_traps');
-    } else {
-      addPrim('rhomboids', 'mid_lower_traps');
-    }
-  } else if (t.includes('lat')) {
-    addPrim('lats');
-    if (n.includes('pull-up') || n.includes('pull up') || n.includes('pulldown') || n.includes('chin')) {
-      addSec('mid_lower_traps', 'biceps');
-    }
-  } else if (t.includes('bicep')) {
-    if (n.includes('hammer') || n.includes('reverse curl') || n.includes('zottman') || n.includes('neutral')) {
-      addPrim('brachialis', 'biceps');
-      addSec('forearms');
-    } else {
-      addPrim('biceps');
-      addSec('brachialis');
-    }
-  } else if (t.includes('abductor')) {
-    addPrim('hip_abductors');
-    addSec('glutes');
-  } else if (t.includes('serratus')) {
-    addPrim('serratus');
-    addSec('abs');
-  } else {
-    mapDatasetMuscleToIds(target).forEach((id) => primary.add(id));
-  }
-
-  // 动作名包含特殊强特征时的补充（如外旋/前锯/斜方）
-  if (n.includes('push-up plus') || n.includes('push up plus') || n.includes('scapular push')) {
-    addPrim('serratus');
-  }
-  if (n.includes('external rotation') && !primary.has('rotator_cuff')) {
-    addPrim('rotator_cuff');
-  }
-  if (n.includes('hammer curl') && !primary.has('brachialis')) {
-    addPrim('brachialis');
-  }
-
-  // 2) 协同肌群映射
-  for (const s of secondaryRaw) {
-    for (const id of mapDatasetMuscleToIds(s)) {
-      if (!primary.has(id)) {
-        secondary.add(id);
-      }
-    }
-  }
-
-  // 去重：确保同一肌群不出现在 primary + secondary 两处
-  for (const id of primary) secondary.delete(id);
-
-  return {
-    primary: Array.from(primary),
-    secondary: Array.from(secondary)
-  };
 }
 
 export function mapDatasetBodyPartToGroup(bodyPart?: string | null): Exclude<MuscleGroup, 'ALL'> {
@@ -516,7 +365,8 @@ export function mapDatasetEquipment(equipment?: string | null): string {
   if (k.includes('barbell') || k.includes('ez barbell') || k.includes('olympic')) return 'BARBELL';
   if (k.includes('dumbbell') || k.includes('kettlebell')) return 'DUMBBELL';
   if (k.includes('cable') || k.includes('rope')) return 'CABLE';
-  if (k.includes('leverage') || k.includes('machine') || k.includes('smith') || k.includes('sled')) return 'MACHINE';
+  if (k.includes('leverage') || k.includes('machine') || k.includes('smith') || k.includes('sled'))
+    return 'MACHINE';
   return 'BODYWEIGHT';
 }
 
@@ -525,15 +375,15 @@ export function getDefaultMusclesForGroup(
 ): { primary: MuscleId[]; secondary: MuscleId[] } {
   switch (group) {
     case 'CHEST':
-      return { primary: ['chest'], secondary: ['front_delts', 'triceps'] };
+      return { primary: ['chest'], secondary: ['upper_chest', 'front_delts', 'triceps'] };
     case 'BACK':
-      return { primary: ['lats', 'rhomboids'], secondary: ['mid_lower_traps', 'biceps', 'rear_delts'] };
+      return { primary: ['lats', 'upper_back'], secondary: ['mid_lower_traps', 'biceps', 'rear_delts'] };
     case 'SHOULDERS':
       return { primary: ['front_delts', 'side_delts'], secondary: ['upper_traps', 'triceps'] };
     case 'LEGS':
       return { primary: ['quads', 'glutes'], secondary: ['hamstrings', 'calves'] };
     case 'ARMS':
-      return { primary: ['biceps', 'triceps'], secondary: ['brachialis', 'forearms'] };
+      return { primary: ['biceps', 'triceps'], secondary: ['forearms'] };
     case 'CORE':
       return { primary: ['abs'], secondary: ['obliques'] };
   }
@@ -543,6 +393,7 @@ export function getBuiltInGuidePatch(name: string) {
   const guide = BUILT_IN_EXERCISE_GUIDES[name];
   if (!guide) return null;
   return {
+    nameEn: guide.englishMatchCandidates[0],
     datasetId: guide.verifiedMediaId,
     imageUrl: guide.verifiedMediaId ? buildDatasetImageUrl(guide.verifiedMediaId) : undefined,
     gifUrl: guide.verifiedMediaId ? buildDatasetGifUrl(guide.verifiedMediaId) : undefined,

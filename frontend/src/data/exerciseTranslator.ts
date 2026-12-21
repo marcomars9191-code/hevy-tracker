@@ -1,961 +1,797 @@
-import {
-  ANATOMY_MUSCLE_LABELS,
-  FineMuscleId,
-  MuscleId,
-  expandLegacyMuscleIds,
-  getEquipmentLabel
-} from '../types/workout';
+import { ANATOMY_MUSCLE_LABELS, EQUIPMENT_ZH_LABELS, MuscleId } from '../types/workout';
 
 /**
- * 1) 高频经典动作精确中文词典（优先命中，保证译名地道准确）
+ * 100% 离线健身英中翻译与检索别名引擎
+ * 用于为 hasaneyldrm/exercises-dataset 的 1,324 个英文动作名、器械和目标肌群
+ * 生成自然流畅的中文译名与多维度中英文检索关键词。
  */
-const EXACT_NAME_ZH: Record<string, string> = {
-  // —— 胸部 ——
+
+/** 精确整词映射（命中直接返回最地道中文名） */
+const EXACT_EXERCISE_ZH: Record<string, string> = {
   'barbell bench press': '杠铃平板卧推',
   'barbell incline bench press': '上斜杠铃卧推',
   'barbell decline bench press': '下斜杠铃卧推',
-  'barbell close-grip bench press': '窄距杠铃卧推',
-  'barbell wide-grip bench press': '宽距杠铃卧推',
-  'barbell guillotine bench press': '断头台杠铃卧推',
-  'barbell floor press': '杠铃地板卧推',
   'dumbbell bench press': '哑铃平板卧推',
   'dumbbell incline bench press': '上斜哑铃卧推',
   'dumbbell decline bench press': '下斜哑铃卧推',
-  'dumbbell fly': '哑铃平板飞鸟',
-  'dumbbell incline fly': '上斜哑铃飞鸟',
-  'dumbbell decline fly': '下斜哑铃飞鸟',
-  'dumbbell pullover': '哑铃仰卧拉举',
-  'dumbbell squeeze press': '哑铃挤压卧推',
-  'dumbbell floor press': '哑铃地板卧推',
-  'cable crossover': '龙门架绳索夹胸',
-  'cable standing fly': '站姿绳索夹胸',
+  'cable standing fly': '龙门架绳索夹胸',
   'cable chest fly': '绳索夹胸',
-  'cable incline fly': '上斜绳索夹胸',
-  'cable decline fly': '下斜绳索夹胸',
-  'cable low fly': '低位绳索夹胸（上胸）',
-  'cable middle fly': '中位绳索夹胸',
-  'cable high fly': '高位绳索夹胸（下胸）',
-  'cable chest press': '绳索推胸',
-  'lever chest press': '器械坐姿推胸',
-  'lever incline chest press': '器械上斜推胸',
-  'lever decline chest press': '器械下斜推胸',
-  'lever seated fly': '蝴蝶机夹胸',
-  'lever pec deck fly': '蝴蝶机夹胸',
-  'smith bench press': '史密斯机平板卧推',
-  'smith incline bench press': '史密斯机上斜卧推',
-  'smith decline bench press': '史密斯机下斜卧推',
-  'push-up': '俯卧撑',
-  'push up': '俯卧撑',
-  'diamond push-up': '钻石俯卧撑',
-  'incline push-up': '上斜俯卧撑',
-  'decline push-up': '下斜俯卧撑',
-  'wide grip push-up': '宽距俯卧撑',
-  'archer push up': '弓箭手俯卧撑',
-  'chest dip': '双杠臂屈伸（偏胸）',
-  'weighted chest dip': '负重双杠臂屈伸（偏胸）',
-  'assisted chest dip': '辅助双杠臂屈伸（偏胸）',
-
-  // —— 背部 ——
+  'cable crossover': '龙门架绳索夹胸',
+  'dumbbell incline row': '上斜凳胸部支撑划船',
+  'chest supported dumbbell row': '上斜凳胸部支撑划船',
+  'cable seated row': '坐姿绳索划船',
+  'seated cable row': '坐姿绳索划船',
+  'cable one arm pulldown': '单臂高位下拉',
+  'one arm lat pulldown': '单臂高位下拉',
   'pull-up': '引体向上',
   'pull up': '引体向上',
   'chin-up': '反手引体向上',
   'chin up': '反手引体向上',
-  'archer pull up': '弓箭手引体向上',
   'assisted pull-up': '辅助引体向上',
-  'assisted standing pull-up': '站姿辅助引体向上',
-  'assisted standing chin-up': '站姿辅助反手引体向上',
+  'assisted standing pull-up': '辅助站姿引体向上',
+  'assisted standing chin-up': '辅助站姿反手引体向上',
   'assisted parallel close grip pull-up': '辅助对握窄距引体向上',
-  'assisted parallel close grip chin-up': '辅助对握窄距反手引体向上',
-  'assisted close grip pull-up': '辅助窄距引体向上',
-  'assisted wide grip pull-up': '辅助宽距引体向上',
-  'weighted pull-up': '负重引体向上',
-  'wide grip pull-up': '宽距引体向上',
+  'archer pull up': '弓箭手引体向上',
   'alternate lateral pulldown': '交替高位下拉',
-  'cable pulldown': '高位下拉',
-  'cable lat pulldown': '高位下拉',
-  'cable wide grip lat pulldown': '宽距高位下拉',
-  'cable close grip pulldown': '窄距高位下拉',
-  'cable neutral grip pulldown': '对握高位下拉',
-  'cable one arm pulldown': '单臂高位下拉',
-  'cable straight arm pulldown': '直臂下压',
-  'cable seated row': '坐姿绳索划船',
-  'seated cable row': '坐姿绳索划船',
-  'cable seated wide-grip row': '宽距坐姿绳索划船',
-  'cable one arm seated row': '单臂坐姿绳索划船',
-  'barbell bent over row': '俯身杠铃划船',
-  'barbell reverse grip bent over row': '反手俯身杠铃划船',
-  'barbell pendlay row': '彭德雷杠铃划船',
-  'barbell t-bar row': 'T杆划船',
-  'barbell shrug': '杠铃耸肩',
-  'dumbbell shrug': '哑铃耸肩',
-  'cable shrug': '绳索耸肩',
-  'smith shrug': '史密斯机耸肩',
-  'trap bar shrug': '六角杠耸肩',
-  'dumbbell bent over row': '俯身哑铃划船',
-  'dumbbell one arm bent-over row': '单臂哑铃划船',
-  'dumbbell incline row': '上斜凳胸部支撑划船',
-  'chest supported dumbbell row': '上斜凳胸部支撑划船',
-  'dumbbell pullover': '哑铃仰卧拉举',
-  'inverted row': '反向划船',
-  'australian pull up': '澳式引体向上',
-  'barbell deadlift': '传统杠铃硬拉',
-  'barbell sumo deadlift': '相扑硬拉',
-  'barbell rack pull': '架上硬拉',
-  'hyperextension': '山羊挺身（背屈伸）',
-  'back extension': '背部伸展（山羊挺身）',
-  'weighted hyperextension': '负重山羊挺身',
-  'lever t-bar row': '器械T杆划船',
-  'lever seated row': '器械坐姿划船',
-  'lever high row': '器械高位划船',
-  'lever pulldown': '器械高位下拉',
-
-  // —— 肩部 ——
   'barbell standing overhead press': '站姿杠铃推举',
-  'barbell seated overhead press': '坐姿杠铃推举',
-  'barbell overhead press': '杠铃推举',
-  'barbell military press': '杠铃实力推',
-  'barbell front raise': '杠铃前平举',
-  'barbell upright row': '杠铃直立划船',
-  'dumbbell shoulder press': '哑铃肩推',
-  'dumbbell seated shoulder press': '坐姿哑铃肩推',
-  'dumbbell standing shoulder press': '站姿哑铃肩推',
-  'dumbbell arnold press': '阿诺德哑铃推举',
+  'barbell overhead press': '杠铃过头推举',
+  'barbell military press': '杠铃军式推举',
   'dumbbell lateral raise': '哑铃侧平举',
-  'dumbbell seated lateral raise': '坐姿哑铃侧平举',
-  'dumbbell one arm lateral raise': '单臂哑铃侧平举',
   'dumbbell front raise': '哑铃前平举',
-  'dumbbell rear lateral raise': '俯身哑铃后束飞鸟',
-  'dumbbell bent over rear delt raise': '俯身哑铃后束飞鸟',
-  'dumbbell lying rear delt raise': '俯卧哑铃后束飞鸟',
-  'cable lateral raise': '绳索侧平举',
-  'cable one arm lateral raise': '单臂绳索侧平举',
-  'cable front raise': '绳索前平举',
+  'dumbbell rear delt raise': '哑铃俯身三角肌后束平举',
   'cable face pull': '绳索面拉',
-  'cable rear delt fly': '绳索后束反向飞鸟',
-  'cable rear delt row (with rope)': '绳索面拉（后束划船）',
-  'cable upright row': '绳索直立划船',
-  'lever lateral raise': '器械侧平举',
-  'lever shoulder press': '器械坐姿肩推',
-  'lever reverse fly': '蝴蝶机反向飞鸟（后束）',
-  'smith seated shoulder press': '史密斯机坐姿肩推',
-  'smith standing shoulder press': '史密斯机站姿肩推',
-  'smith upright row': '史密斯机直立划船',
-  'band face pull': '弹力带面拉',
-  'band pull apart': '弹力带面拉展开',
-  'pike push up': '折刀俯卧撑',
-  'handstand push-up': '倒立撑',
-
-  // —— 腿部 / 臀部 ——
-  'barbell full squat': '杠铃全蹲',
+  'face pull': '绳索面拉',
+  'barbell full squat': '杠铃全蹲（深蹲）',
   'barbell squat': '杠铃深蹲',
-  'barbell back squat': '杠铃颈后深蹲',
-  'barbell front squat': '杠铃颈前深蹲',
-  'barbell sumo squat': '相扑杠铃深蹲',
-  'barbell box squat': '杠铃箱式深蹲',
-  'barbell pause squat': '停顿杠铃深蹲',
-  'barbell hack squat': '杠铃哈克深蹲',
-  'barbell zercher squat': '泽奇深蹲',
-  'barbell romanian deadlift': '杠铃罗马尼亚硬拉 (RDL)',
-  'barbell stiff-legged deadlift': '杠铃直腿硬拉',
-  'barbell hip thrust': '杠铃臀推',
-  'barbell glute bridge': '杠铃臀桥',
-  'barbell lunge': '杠铃箭步蹲',
-  'barbell walking lunge': '杠铃行走箭步蹲',
-  'barbell bulgarian split squat': '杠铃保加利亚分腿蹲',
+  'barbell deadlift': '杠铃传统硬拉',
+  'barbell romanian deadlift': '罗马尼亚硬拉 (RDL)',
+  'barbell sumo deadlift': '杠铃相扑硬拉',
   'barbell good morning': '杠铃早安式体前屈',
-  'barbell standing calf raise': '站姿杠铃提踵',
-  'dumbbell goblet squat': '高脚杯哑铃深蹲',
-  'dumbbell squat': '哑铃深蹲',
-  'dumbbell sumo squat': '哑铃相扑深蹲',
-  'dumbbell romanian deadlift': '哑铃罗马尼亚硬拉',
-  'dumbbell stiff-leg deadlift': '哑铃直腿硬拉',
-  'dumbbell lunge': '哑铃箭步蹲',
-  'dumbbell walking lunge': '哑铃行走箭步蹲',
-  'dumbbell reverse lunge': '哑铃后撤箭步蹲',
-  'dumbbell step-up': '哑铃登阶',
-  'dumbbell bulgarian split squat': '哑铃保加利亚分腿蹲',
-  'dumbbell single leg split squat': '哑铃保加利亚分腿蹲',
-  'dumbbell standing calf raise': '站姿哑铃提踵',
-  'lever leg extension': '坐姿腿屈伸',
+  'barbell hip thrust': '杠铃臀推',
+  'lever leg extension': '固定器械坐姿腿屈伸',
   'leg extension': '坐姿腿屈伸',
-  'lever lying leg curl': '俯卧腿弯举',
-  'lever seated leg curl': '坐姿腿弯举',
-  'lever standing leg curl': '站姿腿弯举',
-  'sled 45° leg press': '45度倒蹬腿举',
-  'sled leg press': '倒蹬腿举',
-  'lever leg press': '器械坐姿腿举',
-  'sled hack squat': '哈克深蹲机',
-  'lever seated hip abduction': '坐姿髋外展（臀中肌）',
-  'lever seated hip adduction': '坐姿髋内收',
-  'lever standing calf raise': '器械站姿提踵',
-  'lever seated calf raise': '器械坐姿提踵',
-  'cable pull through': '绳索胯下后拉（屈髋）',
-  'cable hip abduction': '绳索髋外展（臀中肌）',
-  'cable hip adduction': '绳索髋内收',
-  'cable glute kickback': '绳索后踢腿（臀大肌）',
-  'glute bridge': '自重臀桥',
-  'single leg glute bridge': '单腿臀桥',
-  'hip thrust': '臀推',
-  'bodyweight squat': '徒手深蹲',
-  'pistol squat': '单腿手枪深蹲',
-  'nordic hamstring curl': '北欧挺（腘绳肌离心）',
-  'clamshell': '蚌壳式开合（臀中肌）',
-  'fire hydrant': '跪姿侧抬腿（臀中肌）',
-  'walking lunge': '徒手行走箭步蹲',
-  'split squat': '分腿蹲',
-  'sissy squat': '西斯深蹲',
-  'calf raise': '徒手提踵',
-
-  // —— 手臂 ——
   'barbell curl': '杠铃弯举',
-  'barbell reverse curl': '杠铃反握弯举',
-  'barbell preacher curl': '杠铃牧师凳弯举',
-  'barbell drag curl': '杠铃拖拉弯举',
-  'barbell wrist curl': '杠铃坐姿腕弯举',
-  'barbell reverse wrist curl': '杠铃反向腕弯举',
-  'ez barbell curl': 'EZ曲杆弯举',
-  'ez barbell preacher curl': 'EZ曲杆牧师凳弯举',
-  'ez barbell close grip curl': 'EZ曲杆窄距弯举',
-  'ez barbell lying triceps extension': 'EZ曲杆仰卧臂屈伸（碎颅者）',
-  'barbell lying triceps extension': '杠铃仰卧臂屈伸',
-  'barbell close grip bench press': '窄距杠铃卧推（偏三头）',
-  'dumbbell biceps curl': '哑铃二头弯举',
-  'dumbbell alternate biceps curl': '交替哑铃弯举',
-  'dumbbell hammer curl': '哑铃锤式弯举（肱肌）',
-  'dumbbell alternate hammer curl': '交替哑铃锤式弯举',
-  'dumbbell incline curl': '上斜哑铃弯举',
-  'dumbbell concentration curl': '哑铃集中弯举',
-  'dumbbell preacher curl': '哑铃牧师凳弯举',
-  'dumbbell spider curl': '哑铃蜘蛛弯举',
-  'dumbbell zottman curl': '佐特曼哑铃弯举',
-  'dumbbell triceps extension': '哑铃过顶臂屈伸',
-  'dumbbell one arm triceps extension': '单臂哑铃臂屈伸',
-  'dumbbell kickback': '哑铃俯身臂屈伸（踢肘）',
-  'dumbbell wrist curl': '哑铃腕弯举',
-  'cable curl': '绳索弯举',
-  'cable hammer curl (with rope)': '绳索锤式弯举（肱肌）',
-  'cable one arm curl': '单臂绳索弯举',
-  'cable overhead curl': '高位双臂绳索弯举',
+  'dumbbell hammer curl': '哑铃锤式弯举',
+  'dumbbell bicep curl': '哑铃二头弯举',
   'cable pushdown': '绳索下压',
   'cable triceps pushdown': '绳索三头下压',
-  'cable triceps pushdown (v-bar)': 'V把绳索下压',
-  'cable rope pushdown': '绳索长绳下压',
-  'cable overhead triceps extension': '绳索过顶臂屈伸',
-  'cable reverse grip pushdown': '反握绳索下压',
-  'cable one arm triceps pushdown': '单臂绳索下压',
-  'triceps dip': '双杠臂屈伸（偏三头）',
-  'bench dip': '凳上臂屈伸',
-  'assisted triceps dip': '辅助双杠臂屈伸',
-  'farmer walk': '农夫行走（握力）',
-  "farmer's walk": '农夫行走（握力）',
-
-  // —— 核心 / 有氧 / 拉伸 ——
   'hanging leg raise': '悬垂举腿',
-  'hanging knee raise': '悬垂屈膝抬腿',
-  'hanging straight leg raise': '悬垂直腿举腿',
-  'crunch': '卷腹',
-  'crunch floor': '地面卷腹',
-  'decline crunch': '下斜卷腹',
-  'reverse crunch': '反向卷腹（下腹）',
-  'cable crunch': '跪姿绳索卷腹',
-  'sit-up': '仰卧起坐',
-  'sit up': '仰卧起坐',
-  'russian twist': '俄罗斯转体',
+  'barbell shrug': '杠铃耸肩',
+  'dumbbell shrug': '哑铃耸肩',
+  'push-up': '俯卧撑',
+  'push up': '俯卧撑',
+  'dip': '双杠臂屈伸',
+  'chest dip': '双杠撑体（偏胸）',
+  'triceps dip': '双杠三头臂屈伸',
   'plank': '平板支撑',
   'side plank': '侧平板支撑',
-  'dead bug': '死虫式核心控制',
-  'bird dog': '鸟狗式核心稳定',
-  'ab roller': '健腹轮滚动',
-  'wheel rollout': '健腹轮滚动',
-  'mountain climber': '登山跑',
-  'leg raise': '仰卧举腿（下腹）',
-  'lying leg raise': '仰卧举腿（下腹）',
-  'flutter kicks': '仰卧剪刀腿',
-  'bicycle crunch': '空中自行车卷腹',
-  'v-up': '两头起（V字卷腹）',
-  'dragon flag': '龙旗',
-  'l-sit': 'L字支撑',
-  'wood chop': '绳索伐木式转体',
-  'cable wood chop': '绳索伐木式转体',
-  'pallof press': '帕洛夫抗旋转推举',
-  'burpee': '波比跳',
-  'jumping jack': '开合跳',
-  'high knees': '高抬腿',
-  'battle ropes': '战绳',
-  'box jump': '跳箱',
-  'jump rope': '跳绳'
+  'russian twist': '俄罗斯转体',
+  'dead bug': '死虫式',
+  'bird dog': '鸟狗式',
+  'farmer walk': '农夫行走',
+  'farmers walk': '农夫行走',
+  'glute bridge': '臀桥',
+  'bulgarian split squat': '保加利亚分腿蹲'
 };
 
-/**
- * 2) 长短语修饰词规则表（按长度降序匹配，先摘取特征再组合中文）
- */
-const PHRASE_PATTERNS: Array<[RegExp, string]> = [
-  // —— 复合握法 / 姿态 ——
-  [/\bbehind(?: the)? neck\b/gi, '颈后'],
-  [/\bparallel close grip\b/gi, '对握窄距'],
-  [/\bclose[- ]grip\b/gi, '窄距'],
-  [/\bnarrow[- ]grip\b/gi, '窄距'],
-  [/\bwide[- ]grip\b/gi, '宽距'],
-  [/\bneutral[- ]grip\b/gi, '对握'],
-  [/\breverse[- ]grip\b/gi, '反手'],
-  [/\bunderhand grip\b/gi, '反手'],
-  [/\boverhand grip\b/gi, '正手'],
-  [/\bmixed grip\b/gi, '混合握'],
-  [/\bmedium grip\b/gi, '中距'],
-  [/\bopen grip\b/gi, '开握'],
-  [/\bunderhand\b/gi, '反手'],
-  [/\boverhand\b/gi, '正手'],
-  [/\bchest supported\b/gi, '胸部支撑'],
-  [/\bbent[- ]over\b/gi, '俯身'],
-  [/\bbent knee\b/gi, '屈膝'],
-  [/\bstraight[- ]arm\b/gi, '直臂'],
-  [/\bstraight[- ]leg\b/gi, '直腿'],
-  [/\bstiff[- ]leg(?:ged)?\b/gi, '直腿'],
-  [/\bsingle[- ]arm\b|\bone[- ]arm\b|\bunilateral\b/gi, '单臂'],
-  [/\bsingle[- ]leg\b|\bone[- ]leg\b/gi, '单腿'],
-  [/\balternat(?:e|ing)\b/gi, '交替'],
-  [/\bseated\b/gi, '坐姿'],
-  [/\bstanding\b/gi, '站姿'],
-  [/\bkneeling\b/gi, '跪姿'],
-  [/\bhalf[- ]kneeling\b/gi, '半跪姿'],
-  [/\blying\b/gi, '仰卧'],
-  [/\bprone\b/gi, '俯卧'],
-  [/\bsupine\b/gi, '仰卧'],
-  [/\bincline\b/gi, '上斜'],
-  [/\bdecline\b/gi, '下斜'],
-  [/\bflat\b/gi, '平板'],
-  [/\bside[- ]lying\b/gi, '侧卧'],
-  [/\boverhead\b/gi, '过顶'],
-  [/\bhanging\b/gi, '悬垂'],
-  [/\bassisted\b/gi, '辅助'],
-  [/\bweighted\b/gi, '负重'],
-  [/\bexplosive\b/gi, '爆发力'],
-  [/\bplyometric\b/gi, '增强式'],
-  [/\bisometric\b/gi, '静力'],
-  [/\bconcentration\b/gi, '集中'],
-  [/\bpreacher\b/gi, '牧师凳'],
-  [/\bspider\b/gi, '蜘蛛'],
-  [/\bbulgarian\b/gi, '保加利亚'],
-  [/\barcher\b/gi, '弓箭手'],
-  [/\bcommando\b/gi, '特种兵'],
-  [/\bglute[- ]ham\b/gi, '臀腿综合'],
-  [/\bwith rope\b|\(with rope\)/gi, '长绳'],
-  [/\bwith v-bar\b|\(v-bar\)/gi, 'V把'],
-  [/\bon stability ball\b|\bon exercise ball\b/gi, '瑞士球'],
-  [/\bon bosu ball\b/gi, '波速球'],
-  [/\bon bench\b/gi, '凳上'],
-  [/\bon floor\b/gi, '地面'],
-  [/\bon mat\b/gi, '垫上'],
-  [/\bsmith(?: machine)?\b/gi, '史密斯机'],
-  [/\btrap bar\b|\bhex bar\b/gi, '六角杠'],
-  [/\bez[- ]barbell\b|\bez[- ]bar\b/gi, 'EZ曲杆'],
-  [/\bolympic barbell\b/gi, '奥杆'],
-  [/\bbarbell\b/gi, '杠铃'],
-  [/\bdumbbell\b/gi, '哑铃'],
-  [/\bkettlebell\b/gi, '壶铃'],
-  [/\bcable\b/gi, '绳索'],
-  [/\bleverage\b|\blever\b/gi, '器械'],
-  [/\bsled\b/gi, '踏板机'],
-  [/\bmachine\b/gi, '器械'],
-  [/\bresistance band\b|\bband\b/gi, '弹力带'],
-  [/\bsuspension\b|\btrx\b/gi, '悬挂带'],
-  [/\bmedicine ball\b/gi, '药球'],
-  [/\bfoam roll(?:er)?\b/gi, '泡沫轴'],
-  [/\bstability ball\b|\bexercise ball\b/gi, '瑞士球'],
-  [/\bbosu ball\b/gi, '波速球'],
-  [/\bbodyweight\b/gi, '徒手'],
-  [/\bweighted plate\b|\bplate\b/gi, '杠铃片'],
-  [/\b45°|\b45 degree\b/gi, '45度'],
-  [/\b30°|\b30 degree\b/gi, '30度'],
-  [/\b90°|\b90 degree\b/gi, '90度'],
-
-  // —— 动作核心词干 ——
-  [/\bface pull\b/gi, '面拉'],
-  [/\bpull[- ]?up\b/gi, '引体向上'],
-  [/\bchin[- ]?up\b/gi, '反手引体向上'],
-  [/\blat(?:eral)? pulldown\b|\bpulldown\b/gi, '高位下拉'],
-  [/\bpull[- ]?over\b/gi, '仰卧拉举'],
-  [/\bpull[- ]?apart\b/gi, '面拉展开'],
-  [/\bpull[- ]?through\b/gi, '胯下后拉'],
-  [/\brear delt(?:oid)? row\b/gi, '后束划船'],
-  [/\bt-bar row\b/gi, 'T杆划船'],
-  [/\bupright row\b/gi, '直立划船'],
-  [/\bpendlay row\b/gi, '彭德雷划船'],
-  [/\binverted row\b/gi, '反向划船'],
-  [/\bseal row\b/gi, '海豹划船'],
-  [/\bmeadows row\b/gi, '梅多斯划船'],
-  [/\bhigh row\b/gi, '高位划船'],
-  [/\blow row\b/gi, '低位划船'],
-  [/\bwide row\b/gi, '宽距划船'],
-  [/\brow\b/gi, '划船'],
-  [/\bbench press\b/gi, '卧推'],
-  [/\bfloor press\b/gi, '地板卧推'],
-  [/\bchest press\b/gi, '推胸'],
-  [/\bshoulder press\b/gi, '肩推'],
-  [/\bmilitary press\b/gi, '实力推'],
-  [/\barnold press\b/gi, '阿诺德推举'],
-  [/\bpush press\b/gi, '借力推举'],
-  [/\blandmine press\b/gi, '地雷管推举'],
-  [/\boverhead press\b/gi, '过顶推举'],
-  [/\bneck press\b/gi, '颈前推举'],
-  [/\bleg press\b/gi, '腿举'],
-  [/\bpress\b/gi, '推举'],
-  [/\bpush[- ]?up\b/gi, '俯卧撑'],
-  [/\bcross[- ]?over\b/gi, '夹胸'],
-  [/\breverse fly\b/gi, '反向飞鸟'],
-  [/\brear delt(?:oid)? fly\b/gi, '后束飞鸟'],
-  [/\bpec deck\b/gi, '蝴蝶机夹胸'],
-  [/\bfly(?:e)?\b/gi, '飞鸟/夹胸'],
-  [/\blateral raise\b/gi, '侧平举'],
-  [/\bside raise\b/gi, '侧平举'],
-  [/\bfront raise\b/gi, '前平举'],
-  [/\brear(?: delt)? raise\b/gi, '后束平举'],
-  [/\by[- ]raise\b/gi, 'Y字举'],
-  [/\bt[- ]raise\b/gi, 'T字举'],
-  [/\bcalf raise\b/gi, '提踵'],
-  [/\bleg raise\b/gi, '举腿'],
-  [/\bknee raise\b/gi, '抬膝'],
-  [/\bhip raise\b/gi, '抬髋'],
-  [/\braise\b/gi, '举'],
-  [/\bshrug\b/gi, '耸肩'],
-  [/\bromanian deadlift\b/gi, '罗马尼亚硬拉'],
-  [/\bsumo deadlift\b/gi, '相扑硬拉'],
-  [/\brack pull\b/gi, '架上硬拉'],
-  [/\bdeadlift\b/gi, '硬拉'],
-  [/\bgoblet squat\b/gi, '高脚杯深蹲'],
-  [/\bhack squat\b/gi, '哈克深蹲'],
-  [/\bfront squat\b/gi, '前蹲'],
-  [/\bback squat\b/gi, '后蹲'],
-  [/\bsumo squat\b/gi, '相扑深蹲'],
-  [/\bsplit squat\b/gi, '分腿蹲'],
-  [/\bbox squat\b/gi, '箱式深蹲'],
-  [/\bsissy squat\b/gi, '西斯深蹲'],
-  [/\bzercher squat\b/gi, '泽奇深蹲'],
-  [/\bfull squat\b/gi, '全蹲'],
-  [/\bsquat\b/gi, '深蹲'],
-  [/\bwalking lunge\b/gi, '行走箭步蹲'],
-  [/\breverse lunge\b/gi, '后撤箭步蹲'],
-  [/\bside lunge\b/gi, '侧箭步蹲'],
-  [/\blunge\b/gi, '箭步蹲'],
-  [/\bstep[- ]?up\b/gi, '登阶'],
-  [/\bhip thrust\b/gi, '臀推'],
-  [/\bglute bridge\b/gi, '臀桥'],
-  [/\bkickback\b/gi, '后踢/踢肘'],
-  [/\bhip abduction\b|\babduction\b/gi, '髋外展'],
-  [/\bhip adduction\b|\badduction\b/gi, '髋内收'],
-  [/\bclamshell\b/gi, '蚌壳开合'],
-  [/\bgood morning\b/gi, '早安式体前屈'],
-  [/\bhyperextension\b|\bback extension\b/gi, '背屈伸'],
-  [/\bleg extension\b/gi, '腿屈伸'],
-  [/\btriceps extension\b|\btricep extension\b/gi, '臂屈伸'],
-  [/\bextension\b/gi, '伸展/屈伸'],
-  [/\bhammer curl\b/gi, '锤式弯举'],
-  [/\bzottman curl\b/gi, '佐特曼弯举'],
-  [/\bdrag curl\b/gi, '拖拉弯举'],
-  [/\bwrist curl\b/gi, '腕弯举'],
-  [/\bleg curl\b/gi, '腿弯举'],
-  [/\bhamstring curl\b/gi, '腘绳肌弯举'],
-  [/\bcurl\b/gi, '弯举'],
-  [/\bpushdown\b|\bpressdown\b/gi, '下压'],
-  [/\bdip\b/gi, '臂屈伸/撑体'],
-  [/\breverse crunch\b/gi, '反向卷腹'],
-  [/\bbicycle crunch\b/gi, '自行车卷腹'],
-  [/\bcrunch\b/gi, '卷腹'],
-  [/\bsit[- ]?up\b/gi, '仰卧起坐'],
-  [/\brussian twist\b/gi, '俄罗斯转体'],
-  [/\btorso twist\b|\btwist\b/gi, '转体'],
-  [/\bside plank\b/gi, '侧平板支撑'],
-  [/\bplank\b/gi, '平板支撑'],
-  [/\bwood chop(?:per)?\b/gi, '伐木转体'],
-  [/\brollout\b|\broll[- ]?out\b/gi, '健腹轮滚动'],
-  [/\bflutter kick(?:s)?\b/gi, '剪刀腿'],
-  [/\bmountain climber(?:s)?\b/gi, '登山跑'],
-  [/\bburpee(?:s)?\b/gi, '波比跳'],
-  [/\bjump(?:ing)?\b/gi, '跳'],
-  [/\bswing\b/gi, '摇摆'],
-  [/\bsnatch\b/gi, '抓举'],
-  [/\bclean\b/gi, '翻举'],
-  [/\bjerk\b/gi, '挺举'],
-  [/\bthruster\b/gi, '蹲推'],
-  [/\bcarry\b|\bwalk\b/gi, '行走'],
-  [/\bstretch\b/gi, '拉伸'],
-  [/\bmobility\b/gi, '灵活性训练'],
-  [/\brotation\b/gi, '旋转'],
-  [/\bexternal rotation\b/gi, '外旋'],
-  [/\binternal rotation\b/gi, '内旋'],
-  [/\bflexion\b/gi, '屈曲'],
-  [/\bcircle(?:s)?\b/gi, '环绕'],
-  [/\bhold\b/gi, '静力保持'],
-  [/\bkick(?:s)?\b/gi, '踢'],
-  [/\bpull\b/gi, '拉'],
-  [/\bpush\b/gi, '推'],
-
-  // —— 部位/方向补漏词 ——
-  [/\bupper chest\b/gi, '上胸'],
-  [/\blower chest\b/gi, '下胸'],
-  [/\bchest\b/gi, '胸部'],
-  [/\bupper back\b/gi, '上背'],
-  [/\blower back\b/gi, '下背'],
-  [/\bmiddle back\b/gi, '中背'],
-  [/\bback\b/gi, '背部'],
-  [/\brear delt(?:oid)?\b/gi, '后束'],
-  [/\bfront delt(?:oid)?\b/gi, '前束'],
-  [/\bside delt(?:oid)?\b/gi, '中束'],
-  [/\bdelt(?:oid)?\b/gi, '三角肌'],
-  [/\bshoulder(?:s)?\b/gi, '肩部'],
-  [/\btraps?\b|\btrapezius\b/gi, '斜方肌'],
-  [/\blats?\b|\blatissimus\b/gi, '背阔肌'],
-  [/\bbiceps?\b/gi, '二头肌'],
-  [/\btriceps?\b/gi, '三头肌'],
-  [/\bforearm(?:s)?\b/gi, '前臂'],
-  [/\bwrist\b/gi, '手腕'],
-  [/\bneck\b/gi, '颈部'],
-  [/\bglutes?\b|\bglute\b/gi, '臀部'],
-  [/\bhip(?:s)?\b/gi, '髋部'],
-  [/\bquad(?:s|riceps)?\b/gi, '股四头'],
-  [/\bhamstring(?:s)?\b/gi, '腘绳肌'],
-  [/\bcalf\b|\bcalves\b/gi, '小腿'],
-  [/\bthigh(?:s)?\b/gi, '大腿'],
-  [/\bleg(?:s)?\b/gi, '腿部'],
-  [/\babs?\b|\babdominal(?:s)?\b/gi, '腹部'],
-  [/\boblique(?:s)?\b/gi, '腹斜肌'],
-  [/\bcore\b/gi, '核心'],
-  [/\bserratus\b/gi, '前锯肌'],
-  [/\bfinger(?:s)?\b/gi, '手指'],
-  [/\bside\b/gi, '侧'],
-  [/\brear\b/gi, '后'],
-  [/\bfront\b/gi, '前'],
-  [/\bhigh\b/gi, '高位'],
-  [/\blow\b/gi, '低位'],
-  [/\bmid\b|\bmiddle\b/gi, '中位'],
-  [/\bwide\b/gi, '宽距'],
-  [/\bclose\b|\bnarrow\b/gi, '窄距'],
-  [/\bdeep\b/gi, '深'],
-  [/\bshort\b/gi, '短'],
-  [/\blong\b/gi, '长'],
-  [/\bdouble\b/gi, '双'],
-  [/\bcross\b/gi, '交叉'],
-  [/\bseated\b/gi, '坐姿'],
-  [/\bfloor\b/gi, '地面'],
-  [/\bbench\b/gi, '凳'],
-  [/\bwall\b/gi, '靠墙'],
-  [/\btowel\b/gi, '毛巾'],
-  [/\bchair\b/gi, '椅子'],
-  [/\bstep\b/gi, '踏板'],
-  [/\breverse\b/gi, '反向'],
-  [/\binverted\b/gi, '反向'],
-  [/\bsuspended\b/gi, '悬吊'],
-  [/\binner\b/gi, '内侧'],
-  [/\bouter\b/gi, '外侧'],
-  [/\bnarrow\b/gi, '窄'],
-  [/\bstanding\b/gi, '站姿'],
-  [/\bone\b/gi, '单'],
-  [/\barm\b/gi, '臂'],
-  [/\bhand\b/gi, '手'],
-  [/\bknee\b/gi, '膝'],
-  [/\bfoot\b|\bfeet\b/gi, '脚'],
-  [/\bankle\b/gi, '踝'],
-  [/\bhead\b/gi, '头'],
-  [/\bbody\b/gi, '身体'],
-  [/\btorso\b/gi, '躯干'],
-  [/\bwaist\b/gi, '腰部'],
-  [/\bspine\b/gi, '脊柱'],
-  [/\bheel\b/gi, '脚跟'],
-  [/\btoe(?:s)?\b/gi, '脚尖'],
-  [/\bweight\b/gi, '负重'],
-  [/\bpartner\b/gi, '双人'],
-  [/\bself\b/gi, '自主'],
-  [/\bpower\b/gi, '爆发'],
-  [/\bspeed\b/gi, '快速'],
-  [/\bslow\b/gi, '慢速'],
-  [/\broller\b/gi, '滚轮'],
-  [/\bbell\b/gi, '铃'],
-  [/\brope\b/gi, '绳索'],
-  [/\bbar\b/gi, '杆'],
-  [/\bgrip\b/gi, '握']
+/** 器械前缀字典（越长越优先） */
+const EQUIPMENT_TOKENS: Array<[string, string]> = [
+  ['resistance band', '弹力带'],
+  ['medicine ball', '药球'],
+  ['stability ball', '瑞士球'],
+  ['exercise ball', '瑞士球'],
+  ['swiss ball', '瑞士球'],
+  ['bosu ball', '波速球'],
+  ['ez barbell', 'EZ曲杆'],
+  ['ez-bar', 'EZ曲杆'],
+  ['olympic barbell', '奥杆'],
+  ['trap bar', '六角杠'],
+  ['hex bar', '六角杠'],
+  ['smith machine', '史密斯机'],
+  ['sled machine', '倒蹬机'],
+  ['cable machine', '绳索'],
+  ['foam roller', '泡沫轴'],
+  ['wheel roller', '健腹轮'],
+  ['ab wheel', '健腹轮'],
+  ['jump rope', '跳绳'],
+  ['pull-up bar', '单杠'],
+  ['suspension', 'TRX悬挂'],
+  ['body weight', '自重'],
+  ['bodyweight', '自重'],
+  ['kettlebell', '壶铃'],
+  ['dumbbell', '哑铃'],
+  ['barbell', '杠铃'],
+  ['leverage', '固定器械'],
+  ['lever', '固定器械'],
+  ['machine', '器械'],
+  ['weighted', '负重'],
+  ['assisted', '辅助'],
+  ['smith', '史密斯'],
+  ['cable', '绳索'],
+  ['band', '弹力带'],
+  ['sled', '雪橇/倒蹬'],
+  ['trx', 'TRX'],
+  ['rope', '绳索把'],
+  ['plate', '杠铃片'],
+  ['landmine', '地雷管']
 ];
 
-const STOP_WORDS = new Set(['with', 'on', 'in', 'at', 'to', 'of', 'the', 'and', 'for', 'from', 'by', 'v', 'ii', 'iii', 'male', 'female', 'version']);
+/** 姿势 / 握法 / 角度 / 变式修饰词（按顺序替换并置于动作核心前） */
+const MODIFIER_TOKENS: Array<[string, string]> = [
+  ['chest supported', '胸托'],
+  ['parallel close grip', '对握窄距'],
+  ['neutral close grip', '对握窄距'],
+  ['reverse grip', '反握'],
+  ['underhand grip', '反握'],
+  ['overhand grip', '正握'],
+  ['neutral grip', '对握'],
+  ['parallel grip', '对握'],
+  ['close grip', '窄距'],
+  ['narrow grip', '窄距'],
+  ['wide grip', '宽距'],
+  ['medium grip', '中距'],
+  ['mixed grip', '正反握'],
+  ['hook grip', '锁握'],
+  ['single arm', '单臂'],
+  ['one arm', '单臂'],
+  ['single leg', '单腿'],
+  ['one leg', '单腿'],
+  ['two arm', '双臂'],
+  ['alternating', '交替'],
+  ['alternate', '交替'],
+  ['unilateral', '单侧'],
+  ['half kneeling', '半跪姿'],
+  ['tall kneeling', '跪姿'],
+  ['kneeling', '跪姿'],
+  ['bent over', '俯身'],
+  ['bent-over', '俯身'],
+  ['side lying', '侧卧'],
+  ['side-lying', '侧卧'],
+  ['standing', '站姿'],
+  ['seated', '坐姿'],
+  ['supine', '仰卧'],
+  ['lying', '仰卧'],
+  ['prone', '俯卧'],
+  ['hanging', '悬垂'],
+  ['inverted', '倒挂/反向'],
+  ['incline', '上斜'],
+  ['decline', '下斜'],
+  ['flat', '平板'],
+  ['upright', '直立'],
+  ['seated on ball', '瑞士球坐姿'],
+  ['behind the neck', '颈后'],
+  ['behind neck', '颈后'],
+  ['behind back', '背后'],
+  ['behind the back', '背后'],
+  ['overhead', '过头'],
+  ['cross body', '交叉'],
+  ['cross-body', '交叉'],
+  ['low pulley', '低位'],
+  ['high pulley', '高位'],
+  ['low to high', '低到高'],
+  ['high to low', '高到低'],
+  ['stiff legged', '直腿'],
+  ['stiff-legged', '直腿'],
+  ['stiff leg', '直腿'],
+  ['straight leg', '直腿'],
+  ['straight arm', '直臂'],
+  ['straight-arm', '直臂'],
+  ['bent knee', '屈膝'],
+  ['bent arm', '屈臂'],
+  ['roman chair', '罗马椅'],
+  ['preacher', '牧师凳'],
+  ['concentration', '集中'],
+  ['scott', '牧师凳'],
+  ['bulgarian', '保加利亚'],
+  ['romanian', '罗马尼亚'],
+  ['sumo', '相扑'],
+  ['jefferson', '杰斐逊'],
+  ['zercher', '泽奇'],
+  ['hack', '哈克'],
+  ['goblet', '高脚杯'],
+  ['arnold', '阿诺德'],
+  ['bradford', '布拉德福德'],
+  ['zottman', '佐特曼'],
+  ['spider', '蜘蛛'],
+  ['drag', '拖曳'],
+  ['incline bench', '上斜凳'],
+  ['archer', '弓箭手'],
+  ['diamond', '钻石'],
+  ['pike', '折刀'],
+  ['pseudo planche', '伪俄挺'],
+  ['commando', '侧握交替'],
+  ['plyometric', '增强式'],
+  ['explosive', '爆发'],
+  ['isometric', '等长'],
+  ['eccentric', '离心'],
+  ['deficit', '垫高'],
+  ['elevated', '抬高'],
+  ['decline', '下斜'],
+  ['diagonal', '斜向'],
+  ['twisting', '转体'],
+  ['rotational', '旋转'],
+  ['rotation', '旋转'],
+  ['external', '外旋'],
+  ['internal', '内旋'],
+  ['reverse', '反向'],
+  ['rear', '后侧'],
+  ['front', '前置'],
+  ['lateral', '侧向'],
+  ['side', '侧'],
+  ['upper', '上'],
+  ['lower', '下'],
+  ['inner', '内侧'],
+  ['outer', '外侧'],
+  ['deep', '深'],
+  ['full', '全程'],
+  ['half', '半程'],
+  ['partial', '半程'],
+  ['narrow', '窄距'],
+  ['wide', '宽距'],
+  ['parallel', '对握'],
+  ['close', '窄距'],
+  ['paused', '停顿'],
+  ['pause', '停顿'],
+  ['split', '分腿'],
+  ['walking', '行走'],
+  ['stepping', '踏步'],
+  ['curtsy', '屈膝礼'],
+  ['lateral', '侧向'],
+  ['cross', '交叉'],
+  ['wall', '靠墙'],
+  ['floor', '地面'],
+  ['bench', '卧推凳'],
+  ['chair', '椅子'],
+  ['box', '跳箱'],
+  ['vertical', '垂直'],
+  ['horizontal', '水平'],
+  ['circular', '画圆'],
+  ['short', '短程'],
+  ['long', '长程'],
+  ['double', '双'],
+  ['both', '双'],
+  ['left', '左'],
+  ['right', '右'],
+  ['supported', '支撑'],
+  ['t-bar', 'T杆'],
+  ['t bar', 'T杆'],
+  ['v-bar', 'V把'],
+  ['v bar', 'V把'],
+  ['v-up', 'V字起'],
+  ['v up', 'V字起'],
+  ['y-raise', 'Y字上举'],
+  ['t-raise', 'T字平举'],
+  ['w-raise', 'W字外旋'],
+  ['cuban', '古巴'],
+  ['meadows', '梅多斯'],
+  ['pendlay', '彭德莱'],
+  ['kroc', '克罗克'],
+  ['tate', '泰特'],
+  ['jm', 'JM'],
+  ['seal', '海豹'],
+  ['gorilla', '大猩猩'],
+  ['renegade', '叛徒'],
+  ['strict', '严格'],
+  ['palms down', '掌心朝下'],
+  ['palms up', '掌心朝上'],
+  ['palms in', '掌心相对'],
+  ['underhand', '反握'],
+  ['overhand', '正握'],
+  ['pronated', '正握'],
+  ['supinated', '反握']
+];
 
-function hasChinese(str: string): boolean {
-  return /[\u4e00-\u9fa5]/.test(str);
-}
+/** 核心复合动作名（最长优先匹配，确保专业术语翻译准确） */
+const CORE_ACTION_TOKENS: Array<[string, string]> = [
+  ['lateral pulldown', '高位下拉'],
+  ['lat pulldown', '高位下拉'],
+  ['high pulldown', '高位下拉'],
+  ['wide pulldown', '宽距高位下拉'],
+  ['front pulldown', '颈前高位下拉'],
+  ['behind neck pulldown', '颈后高位下拉'],
+  ['pull down', '下拉'],
+  ['pulldown', '下拉'],
+  ['incline bench press', '上斜卧推'],
+  ['decline bench press', '下斜卧推'],
+  ['bench press', '卧推'],
+  ['chest press', '推胸'],
+  ['floor press', '地板卧推'],
+  ['shoulder press', '肩推'],
+  ['overhead press', '过头推举'],
+  ['military press', '军式推举'],
+  ['push press', '借力推举'],
+  ['leg press', '腿举/倒蹬'],
+  ['french press', '法式臂屈伸'],
+  ['skull crusher', '仰卧臂屈伸（碎颅者）'],
+  ['skullcrusher', '仰卧臂屈伸（碎颅者）'],
+  ['face pull', '面拉'],
+  ['pull apart', '水平拉背（拉弹力带）'],
+  ['pullover', '直臂上拉'],
+  ['pull over', '直臂上拉'],
+  ['pull-up', '引体向上'],
+  ['pull up', '引体向上'],
+  ['pullup', '引体向上'],
+  ['chin-up', '反手引体向上'],
+  ['chin up', '反手引体向上'],
+  ['chinup', '反手引体向上'],
+  ['muscle-up', '双力臂'],
+  ['muscle up', '双力臂'],
+  ['push-up', '俯卧撑'],
+  ['push up', '俯卧撑'],
+  ['pushup', '俯卧撑'],
+  ['rear delt row', '三角肌后束划船'],
+  ['rear delt fly', '三角肌后束飞鸟'],
+  ['rear delt raise', '三角肌后束平举'],
+  ['rear delt', '三角肌后束'],
+  ['lateral raise', '侧平举'],
+  ['side raise', '侧平举'],
+  ['front raise', '前平举'],
+  ['upright row', '直立划船'],
+  ['seated row', '坐姿划船'],
+  ['low row', '低位划船'],
+  ['high row', '高位划船'],
+  ['pendlay row', '彭德莱划船'],
+  ['inverted row', '反向划船'],
+  ['cable crossover', '绳索夹胸'],
+  ['crossover', '交叉夹胸'],
+  ['chest fly', '夹胸/飞鸟'],
+  ['pec deck', '蝴蝶机夹胸'],
+  ['reverse fly', '反向飞鸟'],
+  ['triceps pushdown', '肱三头肌下压'],
+  ['tricep pushdown', '肱三头肌下压'],
+  ['pushdown', '下压'],
+  ['push down', '下压'],
+  ['triceps extension', '肱三头肌伸展'],
+  ['tricep extension', '肱三头肌伸展'],
+  ['kickback', '后踢/俯身臂屈伸'],
+  ['kick back', '后踢/俯身臂屈伸'],
+  ['hammer curl', '锤式弯举'],
+  ['preacher curl', '牧师凳弯举'],
+  ['concentration curl', '集中弯举'],
+  ['spider curl', '蜘蛛弯举'],
+  ['wrist curl', '腕弯举'],
+  ['biceps curl', '肱二头肌弯举'],
+  ['bicep curl', '肱二头肌弯举'],
+  ['leg curl', '腿弯举'],
+  ['hamstring curl', '腿弯举'],
+  ['nordic curl', '北欧腿弯举'],
+  ['leg extension', '腿屈伸'],
+  ['hip thrust', '臀推'],
+  ['hip extension', '伸髋'],
+  ['hip abduction', '髋外展'],
+  ['hip adduction', '髋内收'],
+  ['hip flexion', '屈髋'],
+  ['hip raise', '提髋'],
+  ['hip circle', '绕髋'],
+  ['glute bridge', '臀桥'],
+  ['glute kickback', '臀部后踢'],
+  ['good morning', '早安式体前屈'],
+  ['back extension', '背屈伸（山羊挺身）'],
+  ['hyperextension', '背屈伸（山羊挺身）'],
+  ['superman', '超人式'],
+  ['romanian deadlift', '罗马尼亚硬拉'],
+  ['sumo deadlift', '相扑硬拉'],
+  ['deadlift', '硬拉'],
+  ['split squat', '分腿蹲'],
+  ['goblet squat', '高脚杯深蹲'],
+  ['front squat', '前蹲'],
+  ['back squat', '后蹲'],
+  ['hack squat', '哈克深蹲'],
+  ['sissy squat', '西西深蹲'],
+  ['jump squat', '深蹲跳'],
+  ['squat', '深蹲'],
+  ['step-up', '登阶'],
+  ['step up', '登阶'],
+  ['step-down', '下台阶'],
+  ['step down', '下台阶'],
+  ['lunge', '箭步蹲'],
+  ['calf raise', '提踵'],
+  ['leg raise', '举腿'],
+  ['knee raise', '抬膝'],
+  ['knee tuck', '屈膝收腹'],
+  ['toe touch', '触脚尖卷腹'],
+  ['russian twist', '俄罗斯转体'],
+  ['woodchopper', '伐木式'],
+  ['wood chop', '伐木式'],
+  ['side bend', '体侧屈'],
+  ['sit-up', '仰卧起坐'],
+  ['sit up', '仰卧起坐'],
+  ['crunch', '卷腹'],
+  ['hollow hold', '空心撑'],
+  ['side plank', '侧平板支撑'],
+  ['plank', '平板支撑'],
+  ['ab rollout', '健腹轮前滚'],
+  ['rollout', '前滚'],
+  ['mountain climber', '登山跑'],
+  ['burpee', '波比跳'],
+  ['jumping jack', '开合跳'],
+  ['high knee', '高抬腿'],
+  ['flutter kick', '剪刀打腿'],
+  ['scissor kick', '剪刀腿'],
+  ['bicycle', '空中自行车'],
+  ['dead bug', '死虫式'],
+  ['bird dog', '鸟狗式'],
+  ['pallof press', '帕洛夫抗旋转推'],
+  ['landmine press', '地雷管推举'],
+  ['shrug', '耸肩'],
+  ['dip', '双杠臂屈伸'],
+  ['row', '划船'],
+  ['fly', '飞鸟/夹胸'],
+  ['flye', '飞鸟/夹胸'],
+  ['raise', '上举/平举'],
+  ['press', '推举'],
+  ['curl', '弯举'],
+  ['pull', '拉'],
+  ['push', '推'],
+  ['extension', '伸展'],
+  ['flexion', '屈曲'],
+  ['abduction', '外展'],
+  ['adduction', '内收'],
+  ['external rotation', '肩外旋'],
+  ['internal rotation', '肩内旋'],
+  ['stretch', '拉伸'],
+  ['mobility', '灵活性训练'],
+  ['bridge', '桥式'],
+  ['twist', '转体'],
+  ['swing', '摇摆'],
+  ['clean', '高翻'],
+  ['snatch', '抓举'],
+  ['jerk', '挺举'],
+  ['thruster', '火箭推'],
+  ['walk', '行走'],
+  ['march', '踏步'],
+  ['hop', '跳'],
+  ['jump', '跳跃'],
+  ['kick', '踢'],
+  ['hold', '静力保持'],
+  ['squeeze', '夹紧挤压'],
+  ['circle', '绕环'],
+  ['roll', '滚动'],
+  ['windmill', '风车'],
+  ['get up', '起身'],
+  ['crawl', '爬行'],
+  ['clam', '蚌式'],
+  ['clamshell', '蚌式开合'],
+  ['fire hydrant', '消防栓式（髋外展）'],
+  ['donkey kick', '驴踢'],
+  ['neck', '颈部'],
+  ['wrist', '手腕'],
+  ['grip', '握力'],
+  ['scapular', '肩胛'],
+  ['scapula', '肩胛'],
+  ['serratus', '前锯肌'],
+  ['forearm', '前臂'],
+  ['biceps', '肱二头肌'],
+  ['triceps', '肱三头肌'],
+  ['chest', '胸部'],
+  ['shoulder', '肩部'],
+  ['back', '背部'],
+  ['glute', '臀肌'],
+  ['quad', '股四头肌'],
+  ['hamstring', '腘绳肌'],
+  ['calf', '小腿'],
+  ['abs', '腹肌'],
+  ['core', '核心'],
+  ['oblique', '腹斜肌'],
+  ['arm', '手臂'],
+  ['leg', '腿部'],
+  ['hip', '髋部'],
+  ['ankle', '脚踝'],
+  ['lat', '背阔肌'],
+  ['trap', '斜方肌'],
+  ['delt', '三角肌'],
+  ['pec', '胸肌']
+];
 
-/**
- * 将英文动作名翻译为自然的中文健身动作名称。
- * 1) 若已是中文则直接返回；
- * 2) 优先命中高频精确词典；
- * 3) 否则通过最长短语替换引擎组合翻译，清理多余空格与停用词。
- */
-export function translateExerciseNameToZh(rawName: string): string {
-  if (!rawName || !rawName.trim()) return '未命名动作';
-  const cleaned = rawName.trim().replace(/\s+/g, ' ');
-  if (hasChinese(cleaned)) return cleaned;
+const PARENTHETICAL_ZH: Array<[string, string]> = [
+  ['with rope', '绳索把'],
+  ['rope attachment', '绳索把'],
+  ['with v-bar', 'V把'],
+  ['with straight bar', '直杆'],
+  ['with ez bar', 'EZ曲杆'],
+  ['with plate', '配重片'],
+  ['with bench', '训练凳'],
+  ['with band', '弹力带'],
+  ['on bench', '凳上'],
+  ['on ball', '瑞士球上'],
+  ['on floor', '地面'],
+  ['on knees', '跪姿'],
+  ['palms down', '掌心朝下'],
+  ['palms up', '掌心朝上'],
+  ['palms in', '掌心相对'],
+  ['side view', ''],
+  ['male', ''],
+  ['female', ''],
+  ['v. 2', '变式2'],
+  ['v.2', '变式2'],
+  ['v 2', '变式2'],
+  ['version 2', '变式2']
+];
 
-  const key = cleaned.toLowerCase();
-  if (EXACT_NAME_ZH[key]) {
-    return EXACT_NAME_ZH[key];
-  }
+/** 英文 raw target / body_part / secondary_muscles -> 中文 */
+export const RAW_MUSCLE_ZH_MAP: Array<[string, string]> = [
+  ['serratus anterior', '前锯肌'],
+  ['levator scapulae', '肩胛提肌/上斜方'],
+  ['pectoralis major', '胸大肌'],
+  ['upper chest', '上胸'],
+  ['lower chest', '下胸'],
+  ['anterior deltoid', '三角肌前束'],
+  ['lateral deltoid', '三角肌中束'],
+  ['posterior deltoid', '三角肌后束'],
+  ['rear delts', '三角肌后束'],
+  ['rear delt', '三角肌后束'],
+  ['rotator cuff', '肩袖肌群'],
+  ['upper traps', '上斜方肌'],
+  ['lower traps', '下斜方肌'],
+  ['middle traps', '中斜方肌'],
+  ['trapezius', '斜方肌'],
+  ['traps', '斜方肌'],
+  ['rhomboids', '菱形肌'],
+  ['rhomboid', '菱形肌'],
+  ['upper back', '中上背/菱形肌'],
+  ['lower back', '下背/竖脊肌'],
+  ['erector spinae', '竖脊肌'],
+  ['spine', '竖脊肌/下背'],
+  ['latissimus dorsi', '背阔肌'],
+  ['lats', '背阔肌'],
+  ['brachialis', '肱肌'],
+  ['biceps', '肱二头肌'],
+  ['triceps', '肱三头肌'],
+  ['forearms', '前臂肌群'],
+  ['wrist flexors', '前臂屈肌'],
+  ['wrist extensors', '前臂伸肌'],
+  ['obliques', '腹斜肌'],
+  ['rectus abdominis', '腹直肌'],
+  ['abs', '腹直肌'],
+  ['core', '核心'],
+  ['waist', '核心腰腹'],
+  ['gluteus medius', '臀中肌'],
+  ['gluteus minimus', '臀小肌'],
+  ['gluteus maximus', '臀大肌'],
+  ['glutes', '臀大肌'],
+  ['abductors', '臀中/小肌（外展）'],
+  ['adductors', '大腿内收肌'],
+  ['hip flexors', '髂腰肌/屈髋'],
+  ['quadriceps', '股四头肌'],
+  ['quads', '股四头肌'],
+  ['hamstrings', '腘绳肌'],
+  ['calves', '小腿肌群'],
+  ['soleus', '比目鱼肌'],
+  ['gastrocnemius', '腓肠肌'],
+  ['pectorals', '胸大肌'],
+  ['chest', '胸部'],
+  ['delts', '三角肌'],
+  ['deltoids', '三角肌'],
+  ['shoulders', '肩部'],
+  ['back', '背部'],
+  ['cardiovascular system', '心肺/全身'],
+  ['cardio', '心肺有氧'],
+  ['neck', '颈部']
+];
 
-  // 去除括号版本后缀再查一次精确词典
-  const noParenKey = key.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
-  if (EXACT_NAME_ZH[noParenKey]) {
-    return EXACT_NAME_ZH[noParenKey];
-  }
-
-  // 使用占位符防止中文被后续规则二次匹配
-  let work = ` ${cleaned} `;
-  const tokens: string[] = [];
-  for (const [regex, zh] of PHRASE_PATTERNS) {
-    work = work.replace(regex, () => {
-      const idx = tokens.length;
-      tokens.push(zh);
-      return ` __T${idx}__ `;
-    });
-  }
-
-  // 重组片段并过滤英文常见停用词
-  const parts = work
-    .replace(/[()[\],/]+/g, ' ')
-    .replace(/-/g, ' ')
-    .split(/\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  const out: string[] = [];
-  for (const p of parts) {
-    const m = /^__T(\d+)__$/.exec(p);
-    if (m) {
-      const val = tokens[Number(m[1])];
-      // 去重相邻相同词（如 "绳索" + "绳索" 或 "反手" + "反手引体向上"）
-      if (val && out[out.length - 1] !== val && !(out[out.length - 1] && val.includes(out[out.length - 1]))) {
-        out.push(val);
-      } else if (val && out[out.length - 1] && val.includes(out[out.length - 1])) {
-        out[out.length - 1] = val;
-      }
-      continue;
-    }
-    if (STOP_WORDS.has(p.toLowerCase())) continue;
-    if (/^[a-zA-Z]+$/.test(p) && p.length <= 2) continue;
-    out.push(p);
-  }
-
-  // 把英文器械/未翻译词与中文顺滑拼接
-  let result = '';
-  for (const seg of out) {
-    if (!result) {
-      result = seg;
-    } else if (/^[a-zA-Z0-9]+$/.test(seg) || /[a-zA-Z0-9]$/.test(result)) {
-      result += ` ${seg}`;
-    } else {
-      result += seg;
-    }
-  }
-
-  return result.trim() || cleaned;
-}
-
-export function translateEquipmentToZh(rawEquipment?: string): string {
-  if (!rawEquipment) return '';
-  const k = rawEquipment.trim().toLowerCase();
-  if (k.includes('barbell') || k.includes('ez barbell') || k.includes('olympic')) return '杠铃';
-  if (k.includes('kettlebell')) return '壶铃';
-  if (k.includes('dumbbell')) return '哑铃';
-  if (k.includes('cable') || k.includes('rope')) return '绳索';
-  if (k.includes('smith')) return '史密斯机';
-  if (k.includes('leverage') || k.includes('machine') || k.includes('sled') || k.includes('assisted')) return '器械';
-  if (k.includes('band')) return '弹力带';
-  if (k.includes('body weight') || k.includes('bodyweight')) return '自重';
-  return getEquipmentLabel(rawEquipment);
-}
-
-/**
- * 3) 精细解剖肌群智能分类器：
- * 结合 exercises-dataset 的 target / secondary_muscles / bodyPart 与动作名称语义，
- * 精确拆分至 25 个细化部位（含三角肌前/中/后束、上斜方肌/中下斜方肌/菱形肌、上/中/下胸等）。
- */
-function mapRawMuscleString(raw?: string | null): FineMuscleId[] {
-  if (!raw) return [];
+export function translateRawMuscleToZh(raw?: string): string {
+  if (!raw) return '';
   const k = raw.trim().toLowerCase();
-  if (k.includes('upper chest') || k.includes('clavicular')) return ['upper_chest'];
-  if (k.includes('lower chest')) return ['lower_chest'];
-  if (k.includes('pectoral') || k.includes('chest')) return ['mid_chest'];
-  if (k.includes('serratus')) return ['serratus'];
-  if (k.includes('rear delt') || k.includes('posterior delt')) return ['rear_delts'];
-  if (k.includes('lateral delt') || k.includes('side delt') || k.includes('middle delt')) return ['side_delts'];
-  if (k.includes('anterior delt') || k.includes('front delt')) return ['front_delts'];
-  if (k.includes('delt') || k.includes('shoulder')) return ['front_delts', 'side_delts'];
-  if (k.includes('upper trap') || k.includes('levator')) return ['upper_traps'];
-  if (k.includes('lower trap') || k.includes('middle trap')) return ['mid_lower_traps'];
-  if (k.includes('trap')) return ['upper_traps', 'mid_lower_traps'];
-  if (k.includes('rhomboid')) return ['rhomboids'];
-  if (k.includes('lat')) return ['lats'];
-  if (k.includes('upper back')) return ['mid_lower_traps', 'rhomboids'];
-  if (k.includes('spine') || k.includes('lower back') || k.includes('erector')) return ['lower_back'];
-  if (k.includes('brachialis') || k.includes('brachioradialis')) return ['brachialis'];
-  if (k.includes('bicep')) return ['biceps'];
-  if (k.includes('tricep')) return ['triceps'];
-  if (k.includes('forearm') || k.includes('wrist')) return ['forearms'];
-  if (k.includes('oblique')) return ['obliques'];
-  if (k.includes('lower ab')) return ['lower_abs'];
-  if (k.includes('upper ab')) return ['upper_abs'];
-  if (k.includes('ab') || k.includes('core') || k.includes('waist')) return ['upper_abs', 'lower_abs'];
-  if (k.includes('glute med') || k.includes('abductor')) return ['glute_med'];
-  if (k.includes('glute')) return ['glutes'];
-  if (k.includes('quad')) return ['quads'];
-  if (k.includes('hamstring')) return ['hamstrings'];
-  if (k.includes('adductor')) return ['adductors'];
-  if (k.includes('calve') || k.includes('calf') || k.includes('soleus') || k.includes('gastroc')) return ['calves'];
-  return [];
+  for (const [en, zh] of RAW_MUSCLE_ZH_MAP) {
+    if (k === en || k.includes(en)) return zh;
+  }
+  return raw;
 }
 
-export function classifyFineMuscles(params: {
-  name: string;
-  target?: string;
-  secondaryRaw?: string[];
-  bodyPart?: string;
-}): { primaryMuscles: FineMuscleId[]; secondaryMuscles: FineMuscleId[] } {
-  const n = params.name.toLowerCase();
-  const target = (params.target || '').toLowerCase();
-  const bodyPart = (params.bodyPart || '').toLowerCase();
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-  const primary = new Set<FineMuscleId>();
-  const secondary = new Set<FineMuscleId>();
+function matchAndStrip(
+  source: string,
+  dictionary: Array<[string, string]>
+): { remaining: string; matched: string[] } {
+  let remaining = source;
+  const matched: Array<{ pos: number; zh: string }> = [];
 
-  // --- 先从原始 target / secondary_muscles 建立基准 ---
-  for (const id of mapRawMuscleString(target)) primary.add(id);
-  for (const raw of params.secondaryRaw || []) {
-    for (const id of mapRawMuscleString(raw)) secondary.add(id);
-  }
-
-  // --- 再用动作名称解剖关键词做精细拆分覆盖 ---
-  // 胸部上/中/下细化
-  if (bodyPart.includes('chest') || target.includes('pectoral') || /\b(bench press|chest press|chest fly|crossover|push[- ]?up|pec deck)\b/.test(n)) {
-    if (/\b(incline|low fly|low to high|low cable)\b/.test(n)) {
-      primary.delete('mid_chest');
-      primary.delete('lower_chest');
-      primary.add('upper_chest');
-      secondary.add('mid_chest');
-      secondary.add('front_delts');
-    } else if (/\b(decline|high fly|high to low|dip|high cable)\b/.test(n)) {
-      primary.delete('mid_chest');
-      primary.delete('upper_chest');
-      primary.add('lower_chest');
-      secondary.add('mid_chest');
-      secondary.add('triceps');
-    } else if (primary.has('mid_chest') && !/\b(incline|decline)\b/.test(n)) {
-      secondary.add('upper_chest');
-    }
-    if (/\b(serratus|pullover|push[- ]?up plus|scapular push)\b/.test(n)) {
-      secondary.add('serratus');
+  for (const [en, zh] of dictionary) {
+    const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegExp(en)}(?=$|[^a-z0-9])`, 'i');
+    const hit = remaining.match(pattern);
+    if (hit && hit.index !== undefined) {
+      const startIdx = hit.index + hit[1].length;
+      matched.push({ pos: startIdx, zh });
+      // 用等长空格占位，保持其余词的原始相对位置
+      const blank = ' '.repeat(en.length);
+      remaining = remaining.slice(0, startIdx) + blank + remaining.slice(startIdx + en.length);
     }
   }
 
-  // 肩部前/中/后束细化
-  if (/\b(rear delt|face pull|reverse fly|bent[- ]?over.*raise|lying.*rear|reverse pec deck|band pull apart)\b/.test(n)) {
-    primary.delete('front_delts');
-    primary.delete('side_delts');
-    primary.add('rear_delts');
-    secondary.add('mid_lower_traps');
-    secondary.add('rhomboids');
-  } else if (/\b(lateral raise|side raise|side lateral|leaning lateral)\b/.test(n)) {
-    primary.delete('front_delts');
-    primary.add('side_delts');
-    secondary.add('upper_traps');
-  } else if (/\b(front raise|front delt|overhead press|military press|shoulder press|arnold press|pike push|handstand push)\b/.test(n)) {
-    primary.add('front_delts');
-    if (/\b(overhead press|military press|shoulder press|arnold press|pike push|handstand)\b/.test(n)) {
-      secondary.add('side_delts');
-      secondary.add('triceps');
-      secondary.add('upper_traps');
-    }
-  }
-
-  // 斜方肌上束 vs 中下束 vs 菱形肌细化
-  if (/\b(shrug|upright row)\b/.test(n)) {
-    primary.delete('mid_lower_traps');
-    primary.add('upper_traps');
-    if (/\bupright row\b/.test(n)) {
-      secondary.add('side_delts');
-    }
-  } else if (/\b(y[- ]?raise|prone y|scapular|lower trap|face pull)\b/.test(n)) {
-    primary.delete('upper_traps');
-    primary.add('mid_lower_traps');
-    secondary.add('rhomboids');
-  } else if (/\b(row|retraction|t[- ]?raise|prone t|reverse fly)\b/.test(n) && (bodyPart.includes('back') || target.includes('upper back') || target.includes('lat') || /\b(row|t[- ]?raise)\b/.test(n))) {
-    if (/\b(chest supported|wide|incline row|t-bar|high row|rear delt row)\b/.test(n)) {
-      primary.add('mid_lower_traps');
-      primary.add('rhomboids');
-      secondary.add('rear_delts');
-    } else if (!/\b(straight[- ]arm)\b/.test(n)) {
-      secondary.add('rhomboids');
-      secondary.add('mid_lower_traps');
-    }
-    primary.delete('upper_traps');
-  }
-
-  // 背阔肌 & 竖脊肌
-  if (/\b(pull[- ]?up|chin[- ]?up|pulldown|straight[- ]arm pulldown)\b/.test(n)) {
-    primary.add('lats');
-    secondary.add('mid_lower_traps');
-    secondary.add('biceps');
-  }
-  if (/\b(hyperextension|back extension|good morning|superman|rack pull)\b/.test(n)) {
-    primary.add('lower_back');
-    secondary.add('glutes');
-    secondary.add('hamstrings');
-  }
-
-  // 肱肌（锤式 / 反握弯举）
-  if (/\b(hammer curl|cross body hammer|neutral.*curl|reverse curl|zottman)\b/.test(n)) {
-    primary.add('brachialis');
-    secondary.add('forearms');
-  }
-
-  // 臀中肌 vs 臀大肌
-  if (/\b(abduction|clamshell|fire hydrant|side[- ]?lying leg|monster walk|lateral band walk)\b/.test(n)) {
-    primary.delete('glutes');
-    primary.add('glute_med');
-    secondary.add('glutes');
-  }
-
-  // 前锯肌
-  if (/\b(serratus|pullover|ab wheel|rollout|push[- ]?up plus)\b/.test(n)) {
-    if (/\bserratus\b/.test(n)) primary.add('serratus');
-    else secondary.add('serratus');
-  }
-
-  // 上腹 vs 下腹细化
-  if (/\b(leg raise|knee raise|reverse crunch|flutter kick|scissor|hanging.*raise|dead bug|v[- ]?up|dragon flag)\b/.test(n)) {
-    primary.delete('upper_abs');
-    primary.add('lower_abs');
-    secondary.add('upper_abs');
-  } else if (/\b(crunch|sit[- ]?up)\b/.test(n) && !/\b(oblique|side|bicycle|russian)\b/.test(n)) {
-    primary.delete('lower_abs');
-    primary.add('upper_abs');
-  }
-  if (/\b(russian twist|side plank|wood chop|oblique|side bend|bicycle crunch|windmill)\b/.test(n)) {
-    primary.add('obliques');
-  }
-
-  // 清理协同与主练重复项
-  for (const p of primary) {
-    secondary.delete(p);
-  }
-
-  // 兜底：若仍为空，按 bodyPart 给合理细化默认
-  if (primary.size === 0) {
-    if (bodyPart.includes('chest')) primary.add('mid_chest');
-    else if (bodyPart.includes('back')) primary.add('lats');
-    else if (bodyPart.includes('shoulder')) {
-      primary.add('front_delts');
-      primary.add('side_delts');
-    } else if (bodyPart.includes('neck')) primary.add('upper_traps');
-    else if (bodyPart.includes('upper arm')) primary.add('biceps');
-    else if (bodyPart.includes('lower arm')) primary.add('forearms');
-    else if (bodyPart.includes('upper leg')) primary.add('quads');
-    else if (bodyPart.includes('lower leg')) primary.add('calves');
-    else if (bodyPart.includes('waist')) primary.add('upper_abs');
-  }
-
+  matched.sort((a, b) => a.pos - b.pos);
   return {
-    primaryMuscles: Array.from(primary),
-    secondaryMuscles: Array.from(secondary)
+    remaining,
+    matched: matched.map((m) => m.zh).filter(Boolean)
   };
 }
 
-/**
- * 4) 统一双语 + 细化肌群 + 口语别名 多词 AND 检索引擎
- */
-const QUERY_SYNONYMS: Record<string, string[]> = {
-  肩膀: ['肩', '三角肌', '前束', '中束', '后束', 'shoulder', 'delt'],
-  三角肌: ['三角肌前束', '三角肌中束', '三角肌后束', 'delt', 'shoulder'],
-  前束: ['三角肌前束', 'anterior', 'front delt'],
-  中束: ['三角肌中束', 'lateral', 'side delt'],
-  后束: ['三角肌后束', 'rear delt', 'face pull', 'reverse fly'],
-  斜方: ['上斜方肌', '中下斜方肌', 'trap', 'shrug'],
-  斜方肌: ['上斜方肌', '中下斜方肌', 'trap', 'shrug'],
-  上斜方: ['上斜方肌', 'upper trap', 'shrug', '耸肩'],
-  中斜方: ['中下斜方肌', '菱形肌', 'mid_lower_traps'],
-  下斜方: ['中下斜方肌', 'lower trap'],
-  菱形: ['菱形肌', 'rhomboid'],
-  背阔: ['背阔肌', 'lat', 'pulldown', 'pull-up', '引体', '下拉'],
-  竖脊肌: ['下背/竖脊肌', '下背', 'erector', 'back extension', 'hard'],
-  下背: ['下背/竖脊肌', 'lower back', 'spine', '山羊挺身'],
-  上胸: ['上胸', 'incline', '上斜'],
-  中胸: ['中胸', '平板', 'flat'],
-  下胸: ['下胸', 'decline', '下斜', '双杠'],
-  胸中缝: ['夹胸', '飞鸟', 'fly', 'crossover'],
-  二头: ['肱二头肌', 'bicep', '弯举', 'curl'],
-  肱肌: ['肱肌', 'brachialis', 'hammer', '锤式'],
-  三头: ['肱三头肌', 'tricep', '下压', '臂屈伸', 'pushdown'],
-  小臂: ['前臂肌群', 'forearm', '腕'],
-  大腿前: ['股四头肌', 'quad'],
-  大腿前侧: ['股四头肌', 'quad'],
-  股四: ['股四头肌', 'quad'],
-  大腿后: ['腘绳肌', 'hamstring'],
-  大腿后侧: ['腘绳肌', 'hamstring'],
-  腘绳: ['腘绳肌', 'hamstring'],
-  翘臀: ['臀大肌', '臀中肌', 'glute', '臀推', '臀桥'],
-  臀部: ['臀大肌', '臀中肌', 'glute'],
-  臀: ['臀大肌', '臀中肌', 'glute'],
-  上腹: ['上腹直肌', 'crunch', '卷腹'],
-  下腹: ['下腹直肌', 'leg raise', '举腿', '反向卷腹'],
-  侧腹: ['腹斜肌', 'oblique'],
-  人鱼线: ['腹斜肌', 'oblique'],
-  腹肌: ['上腹直肌', '下腹直肌', '腹斜肌', 'abs', 'core'],
-  鲨鱼线: ['前锯肌', 'serratus'],
-  蝴蝶机: ['夹胸', '飞鸟', 'pec deck', 'seated fly', 'reverse fly']
-};
-
-export interface SearchableExerciseFields {
-  name: string;
-  englishName?: string;
-  equipment?: string;
-  equipmentZh?: string;
-  notes?: string;
-  target?: string;
-  bodyPart?: string;
-  primaryMuscles?: MuscleId[];
-  secondaryMuscles?: MuscleId[];
+function dedupeConsecutive(parts: string[]): string[] {
+  const out: string[] = [];
+  for (const p of parts) {
+    const trimmed = p.trim();
+    if (!trimmed) continue;
+    const prev = out[out.length - 1];
+    if (prev && (prev === trimmed || prev.endsWith(trimmed))) continue;
+    out.push(trimmed);
+  }
+  return out;
 }
 
-export function matchesExerciseSearch(rawQuery: string, ex: SearchableExerciseFields): boolean {
-  const q = rawQuery.trim().toLowerCase();
-  if (!q) return true;
+/**
+ * 将英文动作名离线翻译为中文（保持器械 + 姿势/握法 + 核心动作的自然中文语序）
+ */
+export function translateExerciseNameToZh(rawName: string): string {
+  const original = rawName.trim();
+  if (!original) return '';
+  // 如果本身已经含中文，直接返回
+  if (/[\u4e00-\u9fa5]/.test(original)) return original;
 
-  const tokens = q.split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return true;
+  const normalized = original
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\s*\(\s*/g, ' (')
+    .replace(/\s*\)\s*/g, ') ');
 
-  const expandedPrimary = expandLegacyMuscleIds(ex.primaryMuscles);
-  const expandedSecondary = expandLegacyMuscleIds(ex.secondaryMuscles);
-  const muscleLabels = [...expandedPrimary, ...expandedSecondary]
-    .map((m) => ANATOMY_MUSCLE_LABELS[m])
-    .join(' ');
-  const equipZh = ex.equipmentZh || getEquipmentLabel(ex.equipment);
+  // 1) 剥离括号备注并单独翻译
+  const parenZh: string[] = [];
+  let coreRaw = normalized
+    .replace(/\(([^)]*)\)/g, (_, inner: string) => {
+      const t = inner.trim();
+      for (const [k, zh] of PARENTHETICAL_ZH) {
+        if (t === k || t.includes(k)) {
+          if (zh) parenZh.push(zh);
+          return ' ';
+        }
+      }
+      return ' ';
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
 
-  const haystack = [
-    ex.name,
-    ex.englishName || '',
-    ex.equipment || '',
-    equipZh,
-    ex.notes || '',
-    ex.target || '',
-    ex.bodyPart || '',
-    muscleLabels,
-    expandedPrimary.join(' '),
-    expandedSecondary.join(' ')
-  ]
-    .join(' ')
-    .toLowerCase();
+  // 2) 精确整词命中优先
+  const exactKey = coreRaw.replace(/\s*-\s*/g, '-');
+  if (EXACT_EXERCISE_ZH[exactKey]) {
+    return parenZh.length > 0
+      ? `${EXACT_EXERCISE_ZH[exactKey]}（${parenZh.join('、')}）`
+      : EXACT_EXERCISE_ZH[exactKey];
+  }
+  const exactSpaced = coreRaw.replace(/-/g, ' ');
+  if (EXACT_EXERCISE_ZH[exactSpaced]) {
+    return parenZh.length > 0
+      ? `${EXACT_EXERCISE_ZH[exactSpaced]}（${parenZh.join('、')}）`
+      : EXACT_EXERCISE_ZH[exactSpaced];
+  }
 
-  // 空格分隔多关键词：每个关键词或其同义词组至少命中一项
-  return tokens.every((tok) => {
-    if (haystack.includes(tok)) return true;
-    const syns = QUERY_SYNONYMS[tok];
-    if (syns && syns.some((s) => haystack.includes(s.toLowerCase()))) {
-      return true;
-    }
-    return false;
-  });
+  // 3) 分层抽取：器械 -> 核心动作（最长词优先避免被拆散） -> 姿势/角度/握法修饰词
+  coreRaw = coreRaw.replace(/\b(the|with|and|of|to|on|in|for|at|a)\b/g, ' ');
+
+  const equipRes = matchAndStrip(coreRaw, EQUIPMENT_TOKENS);
+  const actionRes = matchAndStrip(equipRes.remaining, CORE_ACTION_TOKENS);
+  const modRes = matchAndStrip(actionRes.remaining, MODIFIER_TOKENS);
+
+  // 中文语序：辅助/负重 + 器械 + 修饰词（站姿/上斜/窄距等）+ 核心动作
+  const leadFlags: string[] = [];
+  const otherEquip: string[] = [];
+  for (const e of equipRes.matched) {
+    if (e === '辅助' || e === '负重') leadFlags.push(e);
+    else otherEquip.push(e);
+  }
+
+  const parts = dedupeConsecutive([
+    ...leadFlags,
+    ...otherEquip,
+    ...modRes.matched,
+    ...actionRes.matched
+  ]);
+
+  let zh = parts.join('');
+  // 常见生硬拼接润色
+  zh = zh
+    .replace(/杠铃卧推凳/g, '杠铃')
+    .replace(/哑铃卧推凳/g, '哑铃')
+    .replace(/绳索绳索/g, '绳索')
+    .replace(/固定器械器械/g, '固定器械')
+    .replace(/上斜卧推凳/g, '上斜')
+    .replace(/下斜卧推凳/g, '下斜')
+    .replace(/侧向高位下拉/g, '高位下拉')
+    .replace(/侧向上拉/g, '高位下拉')
+    .replace(/前侧前置/g, '前置')
+    .replace(/侧向侧平举/g, '侧平举')
+    .replace(/后侧三角肌后束/g, '三角肌后束')
+    .replace(/上斜上斜/g, '上斜')
+    .replace(/下斜下斜/g, '下斜')
+    .replace(/双杠双杠/g, '双杠')
+    .replace(/宽距宽距/g, '宽距')
+    .replace(/窄距窄距/g, '窄距')
+    .replace(/反握反手引体向上/g, '反手引体向上')
+    .replace(/直立直立划船/g, '直立划船')
+    .replace(/卧推凳卧推/g, '卧推');
+
+  if (!zh) {
+    return original;
+  }
+
+  return parenZh.length > 0 ? `${zh}（${parenZh.join('、')}）` : zh;
+}
+
+/** 细分肌群检索同义别名表（搜简称/俗称都能秒出结果） */
+const MUSCLE_SEARCH_ALIASES: Partial<Record<MuscleId, string>> = {
+  upper_chest: '上胸 胸上束 锁骨胸 胸部 chest upper chest',
+  chest: '胸 胸肌 胸大肌 中胸 下胸 chest pectorals',
+  front_delts: '肩 三角肌 三角肌前束 前束 肩前束 front delt anterior',
+  side_delts: '肩 三角肌 三角肌中束 中束 肩中束 侧平举 side delt lateral',
+  rear_delts: '肩 三角肌 三角肌后束 后束 肩后束 面拉 rear delt posterior',
+  rotator_cuff: '肩袖 外旋 冈下肌 小圆肌 护肩 rotator cuff',
+  upper_traps: '斜方 斜方肌 上斜方 上斜方肌 耸肩 upper traps levator',
+  mid_lower_traps: '斜方 斜方肌 中斜方 下斜方 中下斜方肌 middle lower traps',
+  rhomboids: '菱形肌 中上背 上背 背 rhomboids upper back',
+  lats: '背阔 背阔肌 倒三角 背 下拉 lats',
+  lower_back: '下背 竖脊肌 腰背 核心 lower back spine erector',
+  biceps: '手臂 肱二头肌 二头 弯举 biceps',
+  brachialis: '手臂 肱肌 锤式 二头外侧 brachialis hammer',
+  triceps: '手臂 肱三头肌 三头 下压 臂屈伸 triceps',
+  forearms: '小臂 前臂 握力 腕 forearms wrist',
+  abs: '腹 腹肌 腹直肌 马甲线 核心 卷腹 abs core',
+  obliques: '腹斜肌 人鱼线 侧腹 核心 obliques',
+  serratus: '前锯肌 鲨鱼线 胸侧 核心 serratus',
+  glutes: '臀 臀肌 臀大肌 翘臀 glutes',
+  hip_abductors: '臀中肌 臀小肌 髋外展 侧臀 abductors medius',
+  quads: '腿 大腿前侧 股四头肌 深蹲 quads',
+  hamstrings: '腿 大腿后侧 腘绳肌 后链 硬拉 hamstrings',
+  adductors: '大腿内侧 内收肌 adductors',
+  calves: '小腿 腓肠肌 比目鱼肌 提踵 calves'
+};
+
+/** 构建统一的中英文 + 同义别名检索索引 */
+export function buildExerciseSearchText(params: {
+  nameEn: string;
+  nameZh: string;
+  target: string;
+  bodyPart: string;
+  equipment: string;
+  primaryMuscles: MuscleId[];
+  secondaryMuscles: MuscleId[];
+}): string {
+  const tokens: string[] = [
+    params.nameEn,
+    params.nameZh,
+    params.target,
+    translateRawMuscleToZh(params.target),
+    params.bodyPart,
+    params.equipment,
+    EQUIPMENT_ZH_LABELS[params.equipment.toUpperCase()] || ''
+  ];
+
+  // 为常见英文词补充中文简称别名
+  const lowerEn = params.nameEn.toLowerCase();
+  if (lowerEn.includes('pulldown') || lowerEn.includes('pull down')) {
+    tokens.push('下拉 高位下拉');
+  }
+  if (lowerEn.includes('pull-up') || lowerEn.includes('pull up') || lowerEn.includes('chin')) {
+    tokens.push('引体 引体向上');
+  }
+  if (lowerEn.includes('bench press')) tokens.push('卧推 平板卧推');
+  if (lowerEn.includes('deadlift')) tokens.push('硬拉');
+  if (lowerEn.includes('squat')) tokens.push('深蹲 蹲');
+  if (lowerEn.includes('row')) tokens.push('划船');
+  if (lowerEn.includes('fly')) tokens.push('飞鸟 夹胸');
+  if (lowerEn.includes('raise')) tokens.push('平举 上举 举');
+  if (lowerEn.includes('curl')) tokens.push('弯举');
+  if (lowerEn.includes('shrug')) tokens.push('耸肩');
+  if (lowerEn.includes('push-up') || lowerEn.includes('push up')) tokens.push('俯卧撑');
+  if (lowerEn.includes('lunge')) tokens.push('箭步蹲 弓步蹲');
+  if (lowerEn.includes('dip')) tokens.push('臂屈伸 双杠');
+  if (lowerEn.includes('crunch')) tokens.push('卷腹 腹肌');
+  if (lowerEn.includes('plank')) tokens.push('平板支撑');
+
+  for (const m of [...params.primaryMuscles, ...params.secondaryMuscles]) {
+    tokens.push(ANATOMY_MUSCLE_LABELS[m] || '');
+    const alias = MUSCLE_SEARCH_ALIASES[m];
+    if (alias) tokens.push(alias);
+  }
+
+  return tokens.filter(Boolean).join(' ').toLowerCase();
 }

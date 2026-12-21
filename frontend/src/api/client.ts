@@ -55,9 +55,6 @@ export function setApiBaseUrl(url: string): void {
   }
 }
 
-/**
- * 比较语义化版本号（如 "1.1.0" > "1.0.3"）
- */
 export function isNewerSemver(remoteVersion: string, localVersion: string): boolean {
   const parse = (v: string) =>
     v
@@ -113,7 +110,6 @@ export function hasUpdateAvailable(info: AppVersionInfo | null): boolean {
 }
 
 export const workoutApi = {
-  // 应用版本检测：接口完全内置于代码中，不在界面暴露
   getLatestVersion: async (): Promise<AppVersionInfo> => {
     if (getStorageMode() === 'REMOTE') {
       const { data } = await api.get<AppVersionInfo>('/app/version');
@@ -131,7 +127,6 @@ export const workoutApi = {
       timeout: 8000
     });
 
-    // 兼容 GitHub Releases API 响应结构
     if (typeof data.tag_name === 'string') {
       const tagName = data.tag_name.replace(/^v/i, '');
       const assets = Array.isArray(data.assets)
@@ -155,7 +150,6 @@ export const workoutApi = {
       };
     }
 
-    // 兼容自定义 JSON 版本清单结构
     return {
       versionCode: Number(data.versionCode) || 0,
       versionName: String(data.versionName || APP_VERSION_NAME),
@@ -173,7 +167,6 @@ export const workoutApi = {
     localDb.resetToClean();
   },
 
-  // 动作库
   getExercises: async (muscleGroup?: string, keyword?: string): Promise<Exercise[]> => {
     if (getStorageMode() === 'LOCAL') {
       return localDb.getExercises(muscleGroup, keyword);
@@ -186,6 +179,7 @@ export const workoutApi = {
 
   createExercise: async (payload: {
     name: string;
+    englishName?: string;
     muscleGroup: string;
     equipment: string;
     notes?: string;
@@ -252,7 +246,6 @@ export const workoutApi = {
     return data;
   },
 
-  // 训练计划模板
   getRoutines: async (): Promise<WorkoutRoutine[]> => {
     if (getStorageMode() === 'LOCAL') {
       return localDb.getRoutines();
@@ -286,7 +279,6 @@ export const workoutApi = {
     await api.delete(`/routines/${id}`);
   },
 
-  // 训练记录与统计
   getWorkouts: async (): Promise<WorkoutSession[]> => {
     if (getStorageMode() === 'LOCAL') {
       return localDb.getWorkouts();
@@ -335,7 +327,6 @@ export const workoutApi = {
     return data;
   },
 
-  // 体重指标
   getBodyMetrics: async (): Promise<BodyMetric[]> => {
     if (getStorageMode() === 'LOCAL') {
       return localDb.getBodyMetrics();
@@ -352,7 +343,6 @@ export const workoutApi = {
     return data;
   },
 
-  // 数据备份导出与恢复
   exportJsonBackup: async (): Promise<Blob> => {
     if (getStorageMode() === 'LOCAL') {
       return localDb.exportJsonBackup();

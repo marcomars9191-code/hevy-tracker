@@ -5,36 +5,49 @@ import {
   EXERCISES_DATASET_RAW_BASE,
   buildDatasetGifUrl,
   buildDatasetImageUrl,
+  isAllLegacyMuscleIds,
   mapDatasetBodyPartToGroup,
-  mapDatasetEquipment,
-  mapDatasetMuscleToIds
+  mapDatasetEquipment
 } from '../data/exerciseGuides';
-import { Exercise, MuscleGroup, MuscleId } from '../types/workout';
+import {
+  classifyFineMuscles,
+  translateEquipmentToZh,
+  translateExerciseNameToZh
+} from '../data/exerciseTranslator';
+import { ConcreteMuscleGroup, Exercise, FineMuscleId } from '../types/workout';
 
 export interface SlimDatasetExercise {
   id: string;
+  /** 英文原名（来自 exercises-dataset） */
   name: string;
+  /** 中文动作名（优先使用上游中文字段，缺失时由离线翻译引擎生成） */
+  nameZh: string;
   bodyPart: string;
-  muscleGroup: Exclude<MuscleGroup, 'ALL'>;
+  muscleGroup: ConcreteMuscleGroup;
   equipment: string;
+  equipmentZh: string;
   target: string;
   secondaryMusclesRaw: string[];
-  primaryMuscles: MuscleId[];
-  secondaryMuscles: MuscleId[];
+  primaryMuscles: FineMuscleId[];
+  secondaryMuscles: FineMuscleId[];
   imageUrl: string;
   gifUrl: string;
   instructions: string[];
+  hasZhInstructions?: boolean;
 }
 
 const IDB_NAME = 'hevy_exercise_dataset_db';
 const IDB_VERSION = 1;
 const IDB_STORE = 'catalog';
-const IDB_KEY_ITEMS = 'items_v1';
+const IDB_KEY_ITEMS_V1 = 'items_v1';
+const IDB_KEY_ITEMS_V2 = 'items_v2';
 const IDB_KEY_META = 'meta_v1';
+const CURRENT_SCHEMA_VERSION = 2;
 
-interface CacheMeta {
+export interface CacheMeta {
   count: number;
   syncedAtMs: number;
+  schemaVersion?: number;
 }
 
 function openIdb(): Promise<IDBDatabase> {
@@ -81,54 +94,179 @@ async function idbSet(key: string, value: unknown): Promise<void> {
   }
 }
 
+function hasChinese(str: string): boolean {
+  return /[\u4e00-\u9fa5]/.test(str);
+}
+
+/**
+ * 为缓存中的旧版条目（items_v1）无损补充中文动作名、中文器械名及 25 细化解剖肌群，
+ * 让已下载过 1,324 个动作的用户无需重新下载 17 MB 即可立即体验中文与细化筛选。
+ */
+function upgradeLegacyCatalogItem(raw: Partial<SlimDatasetExercise>): SlimDatasetExercise | null {
+  const enName = String(raw.name || '').trim();
+  if (!enName && !raw.nameZh) return null;
+
+  const classified = classifyFineMuscles({
+    name: enName || String(raw.nameZh || ''),
+    target: raw.target,
+    secondaryRaw: raw.secondaryMusclesRaw,
+    bodyPart: raw.bodyPart
+  });
+
+  const existingZh = raw.nameZh && raw.nameZh.trim() ? raw.nameZh.trim() : '';
+  const nameZh = existingZh || translateExerciseNameToZh(enName);
+  const equipment = raw.equipment || mapDatasetEquipment('');
+  const equipmentZh = raw.equipmentZh || translateEquipmentToZh(equipment);
+  const instructions = Array.isArray(raw.instructions) ? raw.instructions : [];
+
+  return {
+    id: String(raw.id || enName),
+    name: enName || nameZh,
+    nameZh,
+    bodyPart: raw.bodyPart || '',
+    muscleGroup: raw.muscleGroup || mapDatasetBodyPartToGroup(raw.bodyPart || raw.target),
+    equipment,
+    equipmentZh,
+    target: raw.target || '',
+    secondaryMusclesRaw: Array.isArray(raw.secondaryMusclesRaw) ? raw.secondaryMusclesRaw : [],
+    primaryMuscles: classified.primaryMuscles,
+    secondaryMuscles: classified.secondaryMuscles,
+    imageUrl: raw.imageUrl || '',
+    gifUrl: raw.gifUrl || '',
+    instructions,
+    hasZhInstructions: raw.hasZhInstructions ?? instructions.some((line) => hasChinese(line))
+  };
+}
+
 export async function getCachedDatasetMeta(): Promise<CacheMeta | null> {
   return idbGet<CacheMeta>(IDB_KEY_META);
 }
 
-export async function loadCachedDataset(): Promise<SlimDatasetExercise[] | null> {
-  return idbGet<SlimDatasetExercise[]>(IDB_KEY_ITEMS);
+export async function loadCachedDataset(): Promise<{
+  items: SlimDatasetExercise[];
+  upgradedFromV1: boolean;
+} | null> {
+  // 优先读取已完成中文化与细化分类的 v2 索引
+  const v2 = await idbGet<SlimDatasetExercise[]>(IDB_KEY_ITEMS_V2);
+  if (v2 && v2.length > 0) {
+    return { items: v2, upgradedFromV1: false };
+  }
+
+  // 自动无损迁移旧版 v1 英文缓存（无需重下 17 MB）
+  const v1 = await idbGet<Array<Partial<SlimDatasetExercise>>>(IDB_KEY_ITEMS_V1);
+  if (v1 && v1.length > 0) {
+    const upgraded: SlimDatasetExercise[] = [];
+    for (const item of v1) {
+      const next = upgradeLegacyCatalogItem(item);
+      if (next) upgraded.push(next);
+    }
+    if (upgraded.length > 0) {
+      const prevMeta = await getCachedDatasetMeta();
+      await idbSet(IDB_KEY_ITEMS_V2, upgraded);
+      await idbSet(IDB_KEY_META, {
+        count: upgraded.length,
+        syncedAtMs: prevMeta?.syncedAtMs || Date.now(),
+        schemaVersion: CURRENT_SCHEMA_VERSION
+      } satisfies CacheMeta);
+      return { items: upgraded, upgradedFromV1: true };
+    }
+  }
+
+  return null;
 }
 
-function extractInstructions(raw: Record<string, unknown>): string[] {
+function extractInstructions(raw: Record<string, unknown>): {
+  lines: string[];
+  hasZh: boolean;
+} {
+  // 先检测常见的多语言中文字段变体
+  const zhField = raw.instructions_zh ?? raw.instructionsZh;
+  if (Array.isArray(zhField) && zhField.length > 0) {
+    const lines = zhField.map((x) => String(x).trim()).filter(Boolean);
+    if (lines.length > 0) return { lines, hasZh: lines.some(hasChinese) };
+  }
+  if (typeof zhField === 'string' && zhField.trim()) {
+    const lines = zhField
+      .split(/\r?\n+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (lines.length > 0) return { lines, hasZh: lines.some(hasChinese) };
+  }
+
   const inst = raw.instructions;
   if (Array.isArray(inst)) {
-    return inst.map((x) => String(x)).filter(Boolean);
+    const lines = inst.map((x) => String(x).trim()).filter(Boolean);
+    return { lines, hasZh: lines.some(hasChinese) };
   }
   if (inst && typeof inst === 'object') {
     const obj = inst as Record<string, unknown>;
-    const zhVal = obj.zh ?? obj['zh-CN'] ?? obj['zh-cn'];
+    const zhVal = obj.zh ?? obj['zh-CN'] ?? obj['zh-cn'] ?? obj['zh_CN'] ?? obj.cn;
     if (Array.isArray(zhVal) && zhVal.length > 0) {
-      return zhVal.map((x) => String(x)).filter(Boolean);
+      const lines = zhVal.map((x) => String(x).trim()).filter(Boolean);
+      return { lines, hasZh: lines.some(hasChinese) };
     }
     if (typeof zhVal === 'string' && zhVal.trim()) {
-      return zhVal
+      const lines = zhVal
         .split(/\r?\n+/)
         .map((s) => s.trim())
         .filter(Boolean);
+      return { lines, hasZh: lines.some(hasChinese) };
     }
     const enVal = obj.en;
     if (Array.isArray(enVal) && enVal.length > 0) {
-      return enVal.map((x) => String(x)).filter(Boolean);
+      const lines = enVal.map((x) => String(x).trim()).filter(Boolean);
+      return { lines, hasZh: false };
     }
     if (typeof enVal === 'string' && enVal.trim()) {
-      return enVal
+      const lines = enVal
         .split(/\r?\n+/)
         .map((s) => s.trim())
         .filter(Boolean);
+      return { lines, hasZh: false };
     }
   }
-  return [];
+  return { lines: [], hasZh: false };
 }
 
-function extractName(raw: Record<string, unknown>): string {
-  if (typeof raw.name === 'string' && raw.name.trim()) return raw.name.trim();
-  if (raw.name && typeof raw.name === 'object') {
+function extractNames(raw: Record<string, unknown>): { en: string; zh: string } {
+  let en = '';
+  let zh = '';
+
+  if (typeof raw.name_zh === 'string' && raw.name_zh.trim()) zh = raw.name_zh.trim();
+  if (typeof raw.nameZh === 'string' && raw.nameZh.trim()) zh = raw.nameZh.trim();
+  if (typeof raw.name_en === 'string' && raw.name_en.trim()) en = raw.name_en.trim();
+
+  if (typeof raw.name === 'string' && raw.name.trim()) {
+    const val = raw.name.trim();
+    if (hasChinese(val)) {
+      if (!zh) zh = val;
+    } else if (!en) {
+      en = val;
+    }
+  } else if (raw.name && typeof raw.name === 'object') {
     const obj = raw.name as Record<string, unknown>;
-    const zh = obj.zh ?? obj['zh-CN'];
-    if (typeof zh === 'string' && zh.trim()) return zh.trim();
-    if (typeof obj.en === 'string' && obj.en.trim()) return obj.en.trim();
+    const zCandidate = obj.zh ?? obj['zh-CN'] ?? obj['zh-cn'] ?? obj.cn;
+    if (typeof zCandidate === 'string' && zCandidate.trim() && !zh) {
+      zh = zCandidate.trim();
+    }
+    if (typeof obj.en === 'string' && obj.en.trim() && !en) {
+      en = obj.en.trim();
+    }
   }
-  return 'Unknown Exercise';
+
+  // 检查 translations 字段（若上游提供）
+  if (!zh && raw.translations && typeof raw.translations === 'object') {
+    const tObj = raw.translations as Record<string, unknown>;
+    const zhTrans = tObj.zh ?? tObj['zh-CN'] ?? tObj['zh-cn'];
+    if (zhTrans && typeof zhTrans === 'object') {
+      const tn = (zhTrans as Record<string, unknown>).name;
+      if (typeof tn === 'string' && tn.trim()) zh = tn.trim();
+    }
+  }
+
+  const finalEn = en || zh || 'Unknown Exercise';
+  const finalZh = zh || translateExerciseNameToZh(finalEn);
+  return { en: finalEn, zh: finalZh };
 }
 
 function normalizeRecord(raw: Record<string, unknown>): SlimDatasetExercise | null {
@@ -149,6 +287,7 @@ function normalizeRecord(raw: Record<string, unknown>): SlimDatasetExercise | nu
 
   if (!imageUrl && !gifUrl) return null;
 
+  const { en, zh } = extractNames(raw);
   const target = String(raw.target || '').trim();
   const secondaryRaw = Array.isArray(raw.secondary_muscles)
     ? raw.secondary_muscles.map((x) => String(x).trim()).filter(Boolean)
@@ -156,38 +295,41 @@ function normalizeRecord(raw: Record<string, unknown>): SlimDatasetExercise | nu
     ? raw.secondaryMuscles.map((x) => String(x).trim()).filter(Boolean)
     : [];
 
-  const primarySet = new Set<MuscleId>(mapDatasetMuscleToIds(target));
-  const secondarySet = new Set<MuscleId>();
-  for (const m of secondaryRaw) {
-    for (const mapped of mapDatasetMuscleToIds(m)) {
-      if (!primarySet.has(mapped)) {
-        secondarySet.add(mapped);
-      }
-    }
-  }
-
   const bodyPart = String(raw.body_part || raw.bodyPart || raw.muscle_group || '').trim();
   const equipmentRaw = String(raw.equipment || '').trim();
+  const equipment = mapDatasetEquipment(equipmentRaw);
+  const equipmentZh = translateEquipmentToZh(equipmentRaw || equipment);
+
+  const classified = classifyFineMuscles({
+    name: en,
+    target,
+    secondaryRaw,
+    bodyPart
+  });
+  const inst = extractInstructions(raw);
 
   return {
-    id: mediaId || `${extractName(raw)}`,
-    name: extractName(raw),
+    id: mediaId || en,
+    name: en,
+    nameZh: zh,
     bodyPart,
     muscleGroup: mapDatasetBodyPartToGroup(bodyPart || target),
-    equipment: mapDatasetEquipment(equipmentRaw),
+    equipment,
+    equipmentZh,
     target,
     secondaryMusclesRaw: secondaryRaw,
-    primaryMuscles: Array.from(primarySet),
-    secondaryMuscles: Array.from(secondarySet),
+    primaryMuscles: classified.primaryMuscles,
+    secondaryMuscles: classified.secondaryMuscles,
     imageUrl,
     gifUrl,
-    instructions: extractInstructions(raw)
+    instructions: inst.lines,
+    hasZhInstructions: inst.hasZh
   };
 }
 
 /**
  * 从 hasaneyldrm/exercises-dataset 按需拉取 data/exercises.json，
- * 解析精简后写入 IndexedDB，供离线检索与一键为本地动作补图使用。
+ * 解析翻译并细化肌群分类后写入 IndexedDB (items_v2)。
  */
 export async function syncExercisesDataset(
   onProgress?: (msg: string) => void
@@ -202,16 +344,22 @@ export async function syncExercisesDataset(
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 35000);
     try {
-      onProgress?.(url.includes('jsdelivr') ? '备用 CDN 下载图库数据中...' : '正在从 GitHub 拉取 1,324 个动作图库...');
+      onProgress?.(
+        url.includes('jsdelivr')
+          ? '备用 CDN 下载图库数据中...'
+          : '正在从 GitHub 拉取 1,324 个动作图库...'
+      );
       const resp = await fetch(url, { signal: controller.signal });
       if (!resp.ok) {
         throw new Error(`HTTP ${resp.status}`);
       }
-      onProgress?.('正在解析动作索引与中文指南...');
+      onProgress?.('正在生成中文名称并细化 25 个肌群分类...');
       const json = (await resp.json()) as unknown;
       const list = Array.isArray(json)
         ? json
-        : json && typeof json === 'object' && Array.isArray((json as Record<string, unknown>).exercises)
+        : json &&
+          typeof json === 'object' &&
+          Array.isArray((json as Record<string, unknown>).exercises)
         ? ((json as Record<string, unknown>).exercises as unknown[])
         : [];
 
@@ -226,9 +374,13 @@ export async function syncExercisesDataset(
         throw new Error('数据集格式解析为空');
       }
 
-      await idbSet(IDB_KEY_ITEMS, slim);
-      await idbSet(IDB_KEY_META, { count: slim.length, syncedAtMs: Date.now() } satisfies CacheMeta);
-      onProgress?.(`已同步 ${slim.length} 个动作图解`);
+      await idbSet(IDB_KEY_ITEMS_V2, slim);
+      await idbSet(IDB_KEY_META, {
+        count: slim.length,
+        syncedAtMs: Date.now(),
+        schemaVersion: CURRENT_SCHEMA_VERSION
+      } satisfies CacheMeta);
+      onProgress?.(`已同步 ${slim.length} 个中文动作索引`);
       return slim;
     } catch (err) {
       lastErr = err;
@@ -264,21 +416,26 @@ export function findBestDatasetMatch(
 ): SlimDatasetExercise | null {
   if (catalog.length === 0) return null;
 
-  // 若已有 datasetId，直接精确命中
   if (exercise.datasetId) {
     const exact = catalog.find((item) => item.id === exercise.datasetId);
     if (exact) return exact;
   }
 
   const builtIn = BUILT_IN_EXERCISE_GUIDES[exercise.name];
-  const queries = builtIn ? builtIn.englishMatchCandidates : [exercise.name];
+  const queries = [
+    ...(exercise.englishName ? [exercise.englishName] : []),
+    ...(builtIn ? builtIn.englishMatchCandidates : []),
+    exercise.name
+  ];
 
   let best: SlimDatasetExercise | null = null;
   let bestScore = 0;
 
   for (const item of catalog) {
     for (const q of queries) {
-      const score = scoreMatch(item.name, q);
+      const enScore = scoreMatch(item.name, q);
+      const zhScore = scoreMatch(item.nameZh, q);
+      const score = Math.max(enScore, zhScore);
       if (score > bestScore) {
         bestScore = score;
         best = item;
@@ -293,18 +450,17 @@ export function buildPatchFromDatasetItem(
   existing: Exercise,
   item: SlimDatasetExercise
 ): Partial<Exercise> {
+  const shouldUpgradeMuscles = isAllLegacyMuscleIds(existing.primaryMuscles);
   return {
     datasetId: item.id,
+    englishName: existing.englishName || item.name,
     imageUrl: item.imageUrl,
     gifUrl: item.gifUrl,
-    primaryMuscles:
-      existing.primaryMuscles && existing.primaryMuscles.length > 0
-        ? existing.primaryMuscles
-        : item.primaryMuscles,
+    primaryMuscles: shouldUpgradeMuscles ? item.primaryMuscles : existing.primaryMuscles,
     secondaryMuscles:
-      existing.secondaryMuscles && existing.secondaryMuscles.length > 0
-        ? existing.secondaryMuscles
-        : item.secondaryMuscles,
+      shouldUpgradeMuscles || !existing.secondaryMuscles || existing.secondaryMuscles.length === 0
+        ? item.secondaryMuscles
+        : existing.secondaryMuscles,
     instructions:
       existing.instructions && existing.instructions.length > 0
         ? existing.instructions

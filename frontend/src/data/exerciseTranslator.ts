@@ -317,7 +317,6 @@ const EXACT_EXERCISE_ZH: Record<string, string> = {
  * 按短语长度降序排列的健身术语复合词典（用于 1,324 个动作的离线全量中文化）
  */
 const FITNESS_PHRASES_ZH: Array<[string, string]> = [
-  // 多词器材/位置/抓握/动作短语
   ['on exercise ball', '（瑜伽球）'],
   ['on stability ball', '（瑜伽球）'],
   ['on bosu ball', '（波速球）'],
@@ -705,46 +704,11 @@ function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// 预编译按长度降序排列的正则表，避免重复编译
 const SORTED_PHRASES = [...FITNESS_PHRASES_ZH].sort((a, b) => b[0].length - a[0].length);
 const PHRASE_REGEXES: Array<[RegExp, string]> = SORTED_PHRASES.map(([en, zh]) => [
   new RegExp(`(^|[^a-zA-Z0-9])${escapeRegex(en)}(?=$|[^a-zA-Z0-9])`, 'gi'),
   `$1${zh}`
 ]);
-
-function translatePhraseSegment(segment: string): string {
-  let out = ` ${segment} `;
-  for (const [re, replacement] of PHRASE_REGEXES) {
-    out = out.replace(re, replacement);
-  }
-  const tokens = out
-    .replace(/[-_]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .split(' ')
-    .filter((tok) => tok && !STOP_WORDS.has(tok.toLowerCase()));
-
-  const deduped: string[] = [];
-  for (const tok of tokens) {
-    const prev = deduped[deduped.length - 1];
-    if (prev && prev === tok) continue;
-    deduped.push(tok);
-  }
-
-  let joined = '';
-  for (let i = 0; i < deduped.length; i++) {
-    const cur = deduped[i];
-    if (i === 0) {
-      joined = cur;
-      continue;
-    }
-    const prev = deduped[i - 1];
-    const prevIsCjk = /[\u4e00-\u9fa5）]$/.test(prev);
-    const curIsCjk = /^[\u4e00-\u9fa5（]/.test(cur);
-    joined += prevIsCjk && curIsCjk ? cur : ` ${cur}`;
-  }
-  return joined.replace(/器械器械/g, '器械').replace(/上斜上斜/g, '上斜').trim();
-}
 
 /**
  * 将英文动作名离线翻译为自然易懂的中文名
@@ -787,9 +751,43 @@ export function translateExerciseNameToZh(rawName: string): string {
   return result || original;
 }
 
+function translatePhraseSegment(segment: string): string {
+  let out = ` ${segment} `;
+  for (const [re, replacement] of PHRASE_REGEXES) {
+    out = out.replace(re, replacement);
+  }
+  const tokens = out
+    .replace(/[-_]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter((tok) => tok && !STOP_WORDS.has(tok.toLowerCase()));
+
+  const deduped: string[] = [];
+  for (const tok of tokens) {
+    const prev = deduped[deduped.length - 1];
+    if (prev && prev === tok) continue;
+    deduped.push(tok);
+  }
+
+  let joined = '';
+  for (let i = 0; i < deduped.length; i++) {
+    const cur = deduped[i];
+    if (i === 0) {
+      joined = cur;
+      continue;
+    }
+    const prev = deduped[i - 1];
+    const prevIsCjk = /[\u4e00-\u9fa5）]$/.test(prev);
+    const curIsCjk = /^[\u4e00-\u9fa5（]/.test(cur);
+    joined += prevIsCjk && curIsCjk ? cur : ` ${cur}`;
+  }
+  return joined.replace(/器械器械/g, '器械').replace(/上斜上斜/g, '上斜').trim();
+}
+
 /**
  * 结合动作英文名、原始 body_part、target 与 secondary_muscles，
- * 推导出精细化的主练/协同解剖肌群（区分三角肌前/中/后束、肩袖、上/中下斜方肌、上/中/下胸等）
+ * 推导出精细化的主练/协同解剖肌群（区分三角肌前/中/后束、上/中下斜方肌、上/中/下胸等）
  */
 export function inferRefinedMusclesFromExercise(
   englishName: string,
@@ -823,7 +821,7 @@ export function inferRefinedMusclesFromExercise(
       n
     );
 
-  // 1) 主目标肌群精细推导
+  // 1) 目标肌群精细推导
   if (tg.includes('pectoral') || tg.includes('chest') || tg.includes('serratus')) {
     if (/incline|low to high|low-to-high|clavicular|reverse grip bench/.test(n)) {
       primary.add('upper_chest');
@@ -859,7 +857,9 @@ export function inferRefinedMusclesFromExercise(
         primary.add('mid_lower_traps');
         secondary.add('rotator_cuff');
       }
-    } else if (/lateral raise|side raise|egyptian|upright row|y-raise|y raise|side lateral/.test(n)) {
+    } else if (
+      /lateral raise|side raise|egyptian|upright row|y-raise|y raise|side lateral/.test(n)
+    ) {
       primary.add('side_delts');
       if (/upright row/.test(n)) secondary.add('upper_traps');
     } else if (/front raise/.test(n)) {
@@ -1023,20 +1023,39 @@ export function inferRefinedMusclesFromExercise(
   else if (bp.includes('back') || tg.includes('trap') || tg.includes('lat')) muscleGroup = 'BACK';
   else if (bp.includes('shoulder') || bp.includes('neck') || tg.includes('delt')) {
     muscleGroup = 'SHOULDERS';
-  } else if (bp.includes('leg') || bp.includes('thigh') || bp.includes('calf') || bp.includes('glute')) {
+  } else if (
+    bp.includes('leg') ||
+    bp.includes('thigh') ||
+    bp.includes('calf') ||
+    bp.includes('glute')
+  ) {
     muscleGroup = 'LEGS';
-  } else if (bp.includes('arm') || tg.includes('bicep') || tg.includes('tricep') || tg.includes('forearm')) {
+  } else if (
+    bp.includes('arm') ||
+    tg.includes('bicep') ||
+    tg.includes('tricep') ||
+    tg.includes('forearm')
+  ) {
     muscleGroup = 'ARMS';
-  } else if (bp.includes('waist') || bp.includes('core') || tg.includes('ab') || tg.includes('oblique')) {
+  } else if (
+    bp.includes('waist') ||
+    bp.includes('core') ||
+    tg.includes('ab') ||
+    tg.includes('oblique')
+  ) {
     muscleGroup = 'CORE';
   } else if (primary.size > 0) {
     const first = Array.from(primary)[0];
     if (['upper_chest', 'chest', 'lower_chest'].includes(first)) muscleGroup = 'CHEST';
-    else if (['upper_traps', 'mid_lower_traps', 'upper_back', 'lats', 'lower_back'].includes(first)) {
+    else if (
+      ['upper_traps', 'mid_lower_traps', 'upper_back', 'lats', 'lower_back'].includes(first)
+    ) {
       muscleGroup = 'BACK';
     } else if (['front_delts', 'side_delts', 'rear_delts', 'rotator_cuff'].includes(first)) {
       muscleGroup = 'SHOULDERS';
-    } else if (['glutes', 'abductors', 'quads', 'hamstrings', 'adductors', 'calves'].includes(first)) {
+    } else if (
+      ['glutes', 'abductors', 'quads', 'hamstrings', 'adductors', 'calves'].includes(first)
+    ) {
       muscleGroup = 'LEGS';
     } else if (['biceps', 'brachialis', 'triceps', 'forearms'].includes(first)) {
       muscleGroup = 'ARMS';

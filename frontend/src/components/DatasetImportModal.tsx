@@ -13,10 +13,13 @@ import {
 import {
   ANATOMY_MUSCLE_LABELS,
   Exercise,
-  MUSCLE_GROUP_LABELS,
-  MuscleGroup
+  FineMuscleId,
+  MUSCLE_GROUP_SHORT_LABELS,
+  MuscleGroup,
+  expandLegacyMuscleIds
 } from '../types/workout';
 import { EXERCISES_DATASET_ATTRIBUTION } from '../data/exerciseGuides';
+import { matchesExerciseSearch } from '../data/exerciseTranslator';
 import {
   SlimDatasetExercise,
   buildPatchFromDatasetItem,
@@ -26,6 +29,7 @@ import {
   syncExercisesDataset
 } from '../storage/exerciseDatasetCache';
 import { ExerciseMediaThumb } from './ExerciseMediaThumb';
+import { FineMuscleFilterBar } from './FineMuscleFilterBar';
 import { workoutApi } from '../api/client';
 import { haptics } from '../utils/haptics';
 
@@ -34,8 +38,6 @@ interface DatasetImportModalProps {
   onClose: () => void;
   onChanged: () => void | Promise<void>;
 }
-
-const GROUPS: MuscleGroup[] = ['ALL', 'CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'ARMS', 'CORE'];
 
 export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
   existingExercises,
@@ -52,6 +54,8 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
 
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<MuscleGroup>('ALL');
+  const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
+  const [includeSecondary, setIncludeSecondary] = useState(false);
   const [visibleCount, setVisibleCount] = useState(40);
   const [importingId, setImportingId] = useState<string | null>(null);
 
@@ -59,14 +63,19 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     let active = true;
     (async () => {
       try {
-        const [meta, items] = await Promise.all([
+        const [meta, loaded] = await Promise.all([
           getCachedDatasetMeta(),
           loadCachedDataset()
         ]);
         if (!active) return;
-        if (meta && items && items.length > 0) {
-          setCatalog(items);
-          setSyncedAt(meta.syncedAtMs);
+        if (loaded && loaded.items.length > 0) {
+          setCatalog(loaded.items);
+          setSyncedAt(meta?.syncedAtMs || Date.now());
+          if (loaded.upgradedFromV1) {
+            setNoticeMsg(
+              `已自动为本地缓存的 ${loaded.items.length} 个动作补全中文名称与 25 部位精细肌群分类。`
+            );
+          }
         }
       } finally {
         if (active) setLoadingCache(false);
@@ -88,7 +97,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
       setCatalog(items);
       setSyncedAt(Date.now());
       haptics.success();
-      setNoticeMsg(`已缓存 ${items.length} 个动作图解到本地离线索引（IndexedDB）。`);
+      setNoticeMsg(`已同步并缓存 ${items.length} 个中文动作索引与细化肌群分类。`);
     } catch (err) {
       haptics.warning();
       setErrorMsg(err instanceof Error ? err.message : '同步失败，请稍后重试');
@@ -104,7 +113,13 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     setNoticeMsg('');
     const patches: Array<{ id: number; patch: Partial<Omit<Exercise, 'id'>> }> = [];
     for (const ex of existingExercises) {
-      if (ex.gifUrl && ex.imageUrl && ex.instructions && ex.instructions.length > 0) {
+      if (
+        ex.gifUrl &&
+        ex.imageUrl &&
+        ex.englishName &&
+        ex.instructions &&
+        ex.instructions.length > 0
+      ) {
         continue;
       }
       const match = findBestDatasetMatch(ex, catalog);
@@ -117,14 +132,14 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     }
 
     if (patches.length === 0) {
-      setNoticeMsg('当前所有可匹配的动作均已补全图解。');
+      setNoticeMsg('当前所有可匹配的动作均已补全图解与英文匹配信息。');
       return;
     }
 
     const updatedCount = await workoutApi.bulkPatchExercises(patches);
     await onChanged();
     haptics.success();
-    setNoticeMsg(`已自动为 ${updatedCount} 个本地动作补全 GIF 动图、示意图和训练肌群！`);
+    setNoticeMsg(`已自动为 ${updatedCount} 个本地动作补全 GIF 动图、示意图与细化肌群！`);
   };
 
   const importedIdSet = useMemo(() => {
@@ -132,22 +147,36 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     for (const ex of existingExercises) {
       if (ex.datasetId) s.add(ex.datasetId);
       s.add(ex.name.trim().toLowerCase());
+      if (ex.englishName) s.add(ex.englishName.trim().toLowerCase());
     }
     return s;
   }, [existingExercises]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return catalog.filter((item) => {
-      if (group !== 'ALL' && item.muscleGroup !== group) return false;
-      if (!q) return true;
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.target.toLowerCase().includes(q) ||
-        item.equipment.toLowerCase().includes(q)
-      );
+      if (fineMuscle) {
+        const prim = expandLegacyMuscleIds(item.primaryMuscles);
+        const sec = expandLegacyMuscleIds(item.secondaryMuscles);
+        const matchPrim = prim.includes(fineMuscle);
+        const matchSec = includeSecondary && sec.includes(fineMuscle);
+        if (!matchPrim && !matchSec) return false;
+      } else if (group !== 'ALL' && item.muscleGroup !== group) {
+        return false;
+      }
+
+      if (!query.trim()) return true;
+      return matchesExerciseSearch(query, {
+        name: item.nameZh,
+        englishName: item.name,
+        equipment: item.equipment,
+        equipmentZh: item.equipmentZh,
+        target: item.target,
+        bodyPart: item.bodyPart,
+        primaryMuscles: item.primaryMuscles,
+        secondaryMuscles: item.secondaryMuscles
+      });
     });
-  }, [catalog, query, group]);
+  }, [catalog, query, group, fineMuscle, includeSecondary]);
 
   const visibleItems = filtered.slice(0, visibleCount);
 
@@ -155,11 +184,17 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     setImportingId(item.id);
     setErrorMsg('');
     try {
+      const targetName = item.nameZh || item.name;
       await workoutApi.createExercise({
-        name: item.name,
+        name: targetName,
+        englishName: item.name,
         muscleGroup: item.muscleGroup,
         equipment: item.equipment,
-        notes: item.target ? `目标肌群：${item.target}` : '',
+        notes: item.primaryMuscles.length
+          ? `主练：${item.primaryMuscles.map((m) => ANATOMY_MUSCLE_LABELS[m]).join('、')}`
+          : item.target
+          ? `目标肌群：${item.target}`
+          : '',
         datasetId: item.id,
         imageUrl: item.imageUrl,
         gifUrl: item.gifUrl,
@@ -191,15 +226,15 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
         className="animate-slide-up flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-[#131822] dark:ring-1 dark:ring-slate-800 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* 顶部栏 */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-slate-100">
-              <Database className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              在线图库（exercises-dataset）
+        {/* 顶部栏（优化手机端单行不掉孤字） */}
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 dark:border-slate-800">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 truncate text-base font-extrabold text-slate-900 dark:text-slate-100">
+              <Database className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span className="truncate">在线图库（exercises-dataset）</span>
             </h2>
-            <p className="mt-0.5 text-[11px] text-slate-400">
-              来自 hasaneyldrm/exercises-dataset · 约 1,324 个动作图解
+            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+              hasaneyldrm/exercises-dataset · 1,324 个中英双语动作
             </p>
           </div>
           <button
@@ -208,45 +243,52 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
               haptics.light();
               onClose();
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* 同步控制区 */}
+        {/* 同步控制区（双按钮禁止孤字换行） */}
         <div className="space-y-2.5 border-b border-slate-100 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-[#0B0E14]/60">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleSync}
               disabled={syncing}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-2.5 py-2.5 text-xs font-bold text-white shadow-sm transition active:scale-[0.98] disabled:opacity-60"
             >
               {syncing ? (
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
               ) : (
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 shrink-0" />
               )}
-              {catalog.length > 0 ? '重新同步索引' : '首次下载图库 (~17 MB)'}
+              {catalog.length > 0 ? '重新同步索引' : '下载图库 (~17MB)'}
             </button>
 
             {catalog.length > 0 && (
               <button
                 type="button"
                 onClick={handleAutoMatchAll}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98]"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-2.5 py-2.5 text-xs font-bold text-white shadow-sm transition active:scale-[0.98]"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                一键补全现有动作图解
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                一键补全动作图解
               </button>
             )}
           </div>
 
           {syncedAt && !syncing && (
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              已缓存 <span className="font-bold text-slate-700 dark:text-slate-200">{catalog.length}</span> 个动作（
-              {new Date(syncedAt).toLocaleString()}）
+            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>
+                已缓存 <span className="font-bold text-slate-700 dark:text-slate-200">{catalog.length}</span> 个动作（
+                {new Date(syncedAt).toLocaleString()}）
+              </span>
+              {(query || group !== 'ALL' || fineMuscle) && (
+                <span className="shrink-0 font-semibold text-blue-600 dark:text-blue-400">
+                  匹配 {filtered.length} 个
+                </span>
+              )}
             </div>
           )}
 
@@ -267,7 +309,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
           {noticeMsg && (
             <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              {noticeMsg}
+              <span>{noticeMsg}</span>
             </div>
           )}
         </div>
@@ -282,12 +324,12 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
               尚未下载在线动作索引
             </div>
             <p className="max-w-xs text-xs leading-relaxed text-slate-400">
-              建议在 Wi-Fi 下点击上方「首次下载图库」。索引会精简缓存在 IndexedDB 中，不占用 localStorage 空间，且支持给内置 16 个动作自动补全动图。
+              建议在 Wi-Fi 下点击上方「下载图库」。索引会自动转为中文并按 25 个细化肌群分类缓存在 IndexedDB，不占 localStorage 空间。
             </p>
           </div>
         ) : (
           <>
-            <div className="space-y-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+            <div className="space-y-2.5 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
@@ -296,66 +338,87 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
                     setQuery(e.target.value);
                     setVisibleCount(40);
                   }}
-                  placeholder="搜索英文动作名 / 目标肌群 / 器械，如 bench press..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
+                  placeholder="搜中文/英文/肌群：如 上斜方肌、三角肌后束、下拉、row..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-xs outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-[#0B0E14] dark:text-slate-100"
                 />
-              </div>
-
-              <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-                {GROUPS.map((g) => (
+                {query && (
                   <button
-                    key={g}
                     type="button"
                     onClick={() => {
-                      haptics.light();
-                      setGroup(g);
+                      setQuery('');
                       setVisibleCount(40);
                     }}
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                      group === g
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:text-slate-600"
+                    aria-label="清空搜索"
                   >
-                    {MUSCLE_GROUP_LABELS[g]}
+                    <X className="h-3.5 w-3.5" />
                   </button>
-                ))}
+                )}
               </div>
+
+              <FineMuscleFilterBar
+                group={group}
+                fineMuscle={fineMuscle}
+                includeSecondary={includeSecondary}
+                compact
+                onGroupChange={(g) => {
+                  setGroup(g);
+                  setVisibleCount(40);
+                }}
+                onFineMuscleChange={(m) => {
+                  setFineMuscle(m);
+                  setVisibleCount(40);
+                }}
+                onIncludeSecondaryChange={(v) => {
+                  setIncludeSecondary(v);
+                  setVisibleCount(40);
+                }}
+              />
             </div>
 
             <div className="flex-1 divide-y divide-slate-100 overflow-y-auto px-4 dark:divide-slate-800">
               {visibleItems.length === 0 ? (
                 <div className="py-10 text-center text-xs text-slate-400">
-                  没有匹配「{query}」的动作
+                  没有匹配当前筛选条件{query ? `「${query}」` : ''}的动作
                 </div>
               ) : (
                 <>
                   {visibleItems.map((item) => {
                     const exists =
                       importedIdSet.has(item.id) ||
+                      importedIdSet.has((item.nameZh || '').trim().toLowerCase()) ||
                       importedIdSet.has(item.name.trim().toLowerCase());
+                    const primaryLabels = item.primaryMuscles
+                      .map((m) => ANATOMY_MUSCLE_LABELS[m])
+                      .slice(0, 2)
+                      .join(' · ');
                     return (
                       <div key={item.id} className="flex items-center gap-3 py-2.5">
                         <ExerciseMediaThumb
                           imageUrl={item.imageUrl}
                           gifUrl={item.gifUrl}
-                          name={item.name}
+                          name={item.nameZh || item.name}
                           size="sm"
                           showGifBadge
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-xs font-bold capitalize text-slate-900 dark:text-slate-100">
-                            {item.name}
+                          <div className="truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
+                            {item.nameZh || item.name}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
-                            <span>{MUSCLE_GROUP_LABELS[item.muscleGroup]}</span>
+                          {item.nameZh && item.nameZh !== item.name && (
+                            <div className="truncate text-[10px] capitalize text-slate-400">
+                              {item.name}
+                            </div>
+                          )}
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400">
+                            <span>{MUSCLE_GROUP_SHORT_LABELS[item.muscleGroup]}</span>
                             <span>·</span>
-                            <span>{item.equipment}</span>
-                            {item.primaryMuscles[0] && (
+                            <span>{item.equipmentZh || item.equipment}</span>
+                            {primaryLabels && (
                               <>
                                 <span>·</span>
-                                <span className="text-rose-500">
-                                  {ANATOMY_MUSCLE_LABELS[item.primaryMuscles[0]]}
+                                <span className="font-medium text-rose-600 dark:text-rose-400">
+                                  {primaryLabels}
                                 </span>
                               </>
                             )}
@@ -363,7 +426,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
                         </div>
 
                         {exists ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-400 dark:bg-slate-800">
+                          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-400 dark:bg-slate-800">
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             已有
                           </span>
@@ -372,7 +435,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
                             type="button"
                             onClick={() => handleImportOne(item)}
                             disabled={importingId === item.id}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm transition active:scale-[0.97] disabled:opacity-50"
+                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-blue-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm transition active:scale-[0.97] disabled:opacity-50"
                           >
                             <Plus className="h-3.5 w-3.5" />
                             {importingId === item.id ? '导入中' : '导入'}

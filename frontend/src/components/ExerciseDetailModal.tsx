@@ -16,9 +16,14 @@ import {
 } from 'lucide-react';
 import {
   ANATOMY_MUSCLE_LABELS,
+  ConcreteMuscleGroup,
   Exercise,
+  FineMuscleId,
   MUSCLE_GROUP_LABELS,
-  MuscleId
+  MUSCLE_GROUP_SHORT_LABELS,
+  MUSCLE_SUBGROUPS,
+  expandLegacyMuscleIds,
+  getEquipmentLabel
 } from '../types/workout';
 import { MuscleBodyDiagram } from './MuscleBodyDiagram';
 import { getDefaultMusclesForGroup } from '../data/exerciseGuides';
@@ -32,7 +37,14 @@ interface ExerciseDetailModalProps {
   onOpenDatasetSync?: () => void;
 }
 
-const ALL_MUSCLE_IDS = Object.keys(ANATOMY_MUSCLE_LABELS) as MuscleId[];
+const GROUP_ORDER: ConcreteMuscleGroup[] = [
+  'CHEST',
+  'BACK',
+  'SHOULDERS',
+  'LEGS',
+  'ARMS',
+  'CORE'
+];
 
 export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   exercise,
@@ -59,14 +71,17 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const [draftTips, setDraftTips] = useState((exercise.tips || []).join('\n'));
   const [draftImageUrl, setDraftImageUrl] = useState(exercise.imageUrl || '');
   const [draftGifUrl, setDraftGifUrl] = useState(exercise.gifUrl || '');
-  const [draftPrimary, setDraftPrimary] = useState<MuscleId[]>(
-    exercise.primaryMuscles && exercise.primaryMuscles.length > 0
-      ? exercise.primaryMuscles
-      : getDefaultMusclesForGroup(exercise.muscleGroup).primary
-  );
-  const [draftSecondary, setDraftSecondary] = useState<MuscleId[]>(
-    exercise.secondaryMuscles ?? getDefaultMusclesForGroup(exercise.muscleGroup).secondary
-  );
+  const [draftPrimary, setDraftPrimary] = useState<FineMuscleId[]>(() => {
+    const exp = expandLegacyMuscleIds(exercise.primaryMuscles);
+    return exp.length > 0 ? exp : getDefaultMusclesForGroup(exercise.muscleGroup).primary;
+  });
+  const [draftSecondary, setDraftSecondary] = useState<FineMuscleId[]>(() => {
+    const prim = new Set(expandLegacyMuscleIds(exercise.primaryMuscles));
+    const exp = expandLegacyMuscleIds(exercise.secondaryMuscles).filter((m) => !prim.has(m));
+    return exp.length > 0
+      ? exp
+      : getDefaultMusclesForGroup(exercise.muscleGroup).secondary.filter((m) => !prim.has(m));
+  });
 
   useEffect(() => {
     setMediaMode(exercise.gifUrl ? 'GIF' : 'IMAGE');
@@ -79,12 +94,12 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     setDraftImageUrl(exercise.imageUrl || '');
     setDraftGifUrl(exercise.gifUrl || '');
     const def = getDefaultMusclesForGroup(exercise.muscleGroup);
-    setDraftPrimary(
-      exercise.primaryMuscles && exercise.primaryMuscles.length > 0
-        ? exercise.primaryMuscles
-        : def.primary
-    );
-    setDraftSecondary(exercise.secondaryMuscles ?? def.secondary);
+    const prim = expandLegacyMuscleIds(exercise.primaryMuscles);
+    const resolvedPrim = prim.length > 0 ? prim : def.primary;
+    const primSet = new Set(resolvedPrim);
+    const sec = expandLegacyMuscleIds(exercise.secondaryMuscles).filter((m) => !primSet.has(m));
+    setDraftPrimary(resolvedPrim);
+    setDraftSecondary(sec);
   }, [exercise]);
 
   const currentSrc = (() => {
@@ -107,17 +122,19 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     }
   }, [currentSrc]);
 
-  const effectivePrimary =
-    exercise.primaryMuscles && exercise.primaryMuscles.length > 0
-      ? exercise.primaryMuscles
-      : getDefaultMusclesForGroup(exercise.muscleGroup).primary;
-  const effectiveSecondary =
-    exercise.secondaryMuscles ?? getDefaultMusclesForGroup(exercise.muscleGroup).secondary;
+  const effectivePrimary = (() => {
+    const exp = expandLegacyMuscleIds(exercise.primaryMuscles);
+    return exp.length > 0 ? exp : getDefaultMusclesForGroup(exercise.muscleGroup).primary;
+  })();
+  const effectiveSecondary = (() => {
+    const primSet = new Set(effectivePrimary);
+    return expandLegacyMuscleIds(exercise.secondaryMuscles).filter((m) => !primSet.has(m));
+  })();
 
   const instructions = exercise.instructions || [];
   const tips = exercise.tips || [];
 
-  const togglePrimary = (id: MuscleId) => {
+  const togglePrimary = (id: FineMuscleId) => {
     haptics.light();
     setDraftPrimary((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -125,7 +142,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     setDraftSecondary((prev) => prev.filter((x) => x !== id));
   };
 
-  const toggleSecondary = (id: MuscleId) => {
+  const toggleSecondary = (id: FineMuscleId) => {
     haptics.light();
     if (draftPrimary.includes(id)) return;
     setDraftSecondary((prev) =>
@@ -188,12 +205,17 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </span>
               )}
             </div>
+            {exercise.englishName && exercise.englishName !== exercise.name && (
+              <div className="mt-0.5 truncate text-[11px] capitalize text-slate-400">
+                {exercise.englishName}
+              </div>
+            )}
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <span className="rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
                 {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
               </span>
               <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                {exercise.equipment}
+                {getEquipmentLabel(exercise.equipment)}
               </span>
               {exercise.datasetId && (
                 <span className="font-mono text-[10px] text-slate-400">
@@ -315,58 +337,74 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </div>
               </div>
 
+              {/* 25 个细化主练肌群（按大类分组） */}
               <div>
                 <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  主练肌群（点击切换，玫瑰红高亮）
+                  主练肌群（精细部位，玫瑰红高亮）
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {ALL_MUSCLE_IDS.map((m) => {
-                    const active = draftPrimary.includes(m);
-                    return (
-                      <button
-                        key={`ep-${m}`}
-                        type="button"
-                        onClick={() => togglePrimary(m)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                          active
-                            ? 'bg-rose-600 text-white shadow-sm'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        {active && <Check className="h-3 w-3" />}
-                        {ANATOMY_MUSCLE_LABELS[m]}
-                      </button>
-                    );
-                  })}
+                <div className="mt-2 space-y-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-[#0B0E14]/50">
+                  {GROUP_ORDER.map((g) => (
+                    <div key={`gp-${g}`} className="flex flex-wrap items-center gap-1.5">
+                      <span className="w-8 shrink-0 text-[10px] font-bold text-slate-400">
+                        {MUSCLE_GROUP_SHORT_LABELS[g]}
+                      </span>
+                      {MUSCLE_SUBGROUPS[g].map((m) => {
+                        const active = draftPrimary.includes(m);
+                        return (
+                          <button
+                            key={`ep-${m}`}
+                            type="button"
+                            onClick={() => togglePrimary(m)}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                              active
+                                ? 'bg-rose-600 text-white shadow-sm'
+                                : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700'
+                            }`}
+                          >
+                            {active && <Check className="h-2.5 w-2.5" />}
+                            {ANATOMY_MUSCLE_LABELS[m]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
                 </div>
               </div>
 
+              {/* 25 个细化协同肌群（按大类分组） */}
               <div>
                 <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
                   辅助 / 协同肌群（琥珀黄高亮）
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {ALL_MUSCLE_IDS.map((m) => {
-                    const isPrim = draftPrimary.includes(m);
-                    const active = draftSecondary.includes(m) && !isPrim;
-                    return (
-                      <button
-                        key={`es-${m}`}
-                        type="button"
-                        disabled={isPrim}
-                        onClick={() => toggleSecondary(m)}
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                          isPrim
-                            ? 'cursor-not-allowed bg-slate-100 text-slate-300 dark:bg-slate-900 dark:text-slate-700'
-                            : active
-                            ? 'bg-amber-500 text-white shadow-sm'
-                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        {ANATOMY_MUSCLE_LABELS[m]}
-                      </button>
-                    );
-                  })}
+                <div className="mt-2 space-y-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-[#0B0E14]/50">
+                  {GROUP_ORDER.map((g) => (
+                    <div key={`gs-${g}`} className="flex flex-wrap items-center gap-1.5">
+                      <span className="w-8 shrink-0 text-[10px] font-bold text-slate-400">
+                        {MUSCLE_GROUP_SHORT_LABELS[g]}
+                      </span>
+                      {MUSCLE_SUBGROUPS[g].map((m) => {
+                        const isPrim = draftPrimary.includes(m);
+                        const active = draftSecondary.includes(m) && !isPrim;
+                        return (
+                          <button
+                            key={`es-${m}`}
+                            type="button"
+                            disabled={isPrim}
+                            onClick={() => toggleSecondary(m)}
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                              isPrim
+                                ? 'cursor-not-allowed bg-slate-100 text-slate-300 dark:bg-slate-900 dark:text-slate-700'
+                                : active
+                                ? 'bg-amber-500 text-white shadow-sm'
+                                : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700'
+                            }`}
+                          >
+                            {ANATOMY_MUSCLE_LABELS[m]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -507,7 +545,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       该动作暂未关联在线示范动图
                     </div>
                     <p className="max-w-xs text-[11px] leading-relaxed text-slate-400">
-                      前往「在线图库」一键同步 hasaneyldrm/exercises-dataset（1,324 个动作），即可自动匹配 GIF 动图与示意图。
+                      前往「在线图库」同步 hasaneyldrm/exercises-dataset（1,324 个动作），即可自动匹配 GIF 动图与细化肌群。
                     </p>
                     {onOpenDatasetSync && (
                       <button
@@ -519,7 +557,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                         className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98]"
                       >
                         <Download className="h-3.5 w-3.5" />
-                        同步图库并自动匹配
+                        打开在线图库并匹配
                       </button>
                     )}
                   </div>
@@ -538,10 +576,10 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 )}
               </div>
 
-              {/* 肌群人体图 */}
+              {/* 25 部位精细肌群人体图 */}
               <div>
                 <div className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  训练肌群人体图
+                  训练肌群人体图（精细解剖分区）
                 </div>
                 <MuscleBodyDiagram
                   primaryMuscles={effectivePrimary}
@@ -551,7 +589,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             </div>
           ) : (
             <div className="space-y-5">
-              {/* 简短备注 */}
               {exercise.notes && (
                 <div className="rounded-2xl bg-blue-50/70 px-4 py-3 text-xs leading-relaxed text-blue-900 ring-1 ring-blue-100 dark:bg-blue-500/10 dark:text-blue-200 dark:ring-blue-500/20">
                   <span className="font-bold">动作要点：</span>
@@ -559,7 +596,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </div>
               )}
 
-              {/* 训练方法 */}
               <div>
                 <div className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <BookOpen className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -588,7 +624,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 )}
               </div>
 
-              {/* 注意事项 */}
               <div>
                 <div className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                   <ShieldAlert className="h-4 w-4" />

@@ -9,32 +9,47 @@ import {
 } from 'lucide-react';
 import {
   ANATOMY_MUSCLE_LABELS,
+  ConcreteMuscleGroup,
   Exercise,
+  FineMuscleId,
   MUSCLE_GROUP_LABELS,
-  MuscleGroup
+  MuscleGroup,
+  expandLegacyMuscleIds,
+  getEquipmentLabel
 } from '../types/workout';
+import { matchesExerciseSearch } from '../data/exerciseTranslator';
 import { workoutApi } from '../api/client';
 import { haptics } from '../utils/haptics';
 import { ExerciseMediaThumb } from '../components/ExerciseMediaThumb';
 import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
 import { DatasetImportModal } from '../components/DatasetImportModal';
+import { FineMuscleFilterBar } from '../components/FineMuscleFilterBar';
 
 interface ExercisesPageProps {
   exercises: Exercise[];
   onRefresh: () => void | Promise<void>;
 }
 
-const GROUPS: MuscleGroup[] = ['ALL', 'CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'ARMS', 'CORE'];
+const CONCRETE_GROUPS: ConcreteMuscleGroup[] = [
+  'CHEST',
+  'BACK',
+  'SHOULDERS',
+  'LEGS',
+  'ARMS',
+  'CORE'
+];
 
 export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefresh }) => {
   const [group, setGroup] = useState<MuscleGroup>('ALL');
+  const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
+  const [includeSecondary, setIncludeSecondary] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
   const [showDatasetModal, setShowDatasetModal] = useState(false);
 
   const [newName, setNewName] = useState('');
-  const [newGroup, setNewGroup] = useState<Exclude<MuscleGroup, 'ALL'>>('BACK');
+  const [newGroup, setNewGroup] = useState<ConcreteMuscleGroup>('BACK');
   const [newEquip, setNewEquip] = useState('DUMBBELL');
   const [newNotes, setNewNotes] = useState('');
   const [newInstructions, setNewInstructions] = useState('');
@@ -43,16 +58,27 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
 
   const filtered = useMemo(() => {
     return exercises.filter((ex) => {
-      const matchG = group === 'ALL' || ex.muscleGroup === group;
-      const q = keyword.trim().toLowerCase();
-      const matchK =
-        !q ||
-        ex.name.toLowerCase().includes(q) ||
-        ex.equipment.toLowerCase().includes(q) ||
-        (ex.notes || '').toLowerCase().includes(q);
-      return matchG && matchK;
+      if (fineMuscle) {
+        const prim = expandLegacyMuscleIds(ex.primaryMuscles);
+        const sec = expandLegacyMuscleIds(ex.secondaryMuscles);
+        const matchPrim = prim.includes(fineMuscle);
+        const matchSec = includeSecondary && sec.includes(fineMuscle);
+        if (!matchPrim && !matchSec) return false;
+      } else if (group !== 'ALL' && ex.muscleGroup !== group) {
+        return false;
+      }
+
+      if (!keyword.trim()) return true;
+      return matchesExerciseSearch(keyword, {
+        name: ex.name,
+        englishName: ex.englishName,
+        equipment: ex.equipment,
+        notes: ex.notes,
+        primaryMuscles: ex.primaryMuscles,
+        secondaryMuscles: ex.secondaryMuscles
+      });
     });
-  }, [exercises, group, keyword]);
+  }, [exercises, group, fineMuscle, includeSecondary, keyword]);
 
   const withMediaCount = useMemo(
     () => exercises.filter((e) => Boolean(e.gifUrl || e.imageUrl)).length,
@@ -104,7 +130,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             动作库 ({exercises.length})
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            已配图 {withMediaCount} 个 · 点击任意动作查看图解、肌群图与要领
+            已配图 {withMediaCount} 个 · 25 部位精细肌群分类，点击查看图解与要领
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -150,10 +176,10 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
           <div className="grid grid-cols-2 gap-2">
             <select
               value={newGroup}
-              onChange={(e) => setNewGroup(e.target.value as Exclude<MuscleGroup, 'ALL'>)}
+              onChange={(e) => setNewGroup(e.target.value as ConcreteMuscleGroup)}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white"
             >
-              {GROUPS.filter((g) => g !== 'ALL').map((g) => (
+              {CONCRETE_GROUPS.map((g) => (
                 <option key={g} value={g}>
                   {MUSCLE_GROUP_LABELS[g]}
                 </option>
@@ -208,30 +234,29 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
           type="text"
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
-          placeholder="搜索动作名称、器械或备注..."
-          className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-blue-500 focus:outline-none dark:border-slate-800 dark:bg-[#131822] dark:text-white dark:placeholder-slate-500"
+          placeholder="搜索中文/英文/细化肌群（如 上斜方肌、三角肌后束、卧推）..."
+          className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-blue-500 focus:outline-none dark:border-slate-800 dark:bg-[#131822] dark:text-white dark:placeholder-slate-500"
         />
+        {keyword && (
+          <button
+            type="button"
+            onClick={() => setKeyword('')}
+            className="absolute right-2.5 top-2 rounded-full p-1 text-slate-400 hover:text-slate-600"
+            aria-label="清空搜索"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {GROUPS.map((g) => (
-          <button
-            key={g}
-            type="button"
-            onClick={() => {
-              haptics.light();
-              setGroup(g);
-            }}
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-              group === g
-                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
-                : 'border border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-slate-800 dark:bg-[#131822] dark:text-slate-400 dark:hover:text-white'
-            }`}
-          >
-            {MUSCLE_GROUP_LABELS[g]}
-          </button>
-        ))}
-      </div>
+      <FineMuscleFilterBar
+        group={group}
+        fineMuscle={fineMuscle}
+        includeSecondary={includeSecondary}
+        onGroupChange={setGroup}
+        onFineMuscleChange={setFineMuscle}
+        onIncludeSecondaryChange={setIncludeSecondary}
+      />
 
       <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800/80 dark:border-slate-800 dark:bg-[#131822]">
         {filtered.length === 0 ? (
@@ -240,8 +265,9 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
           </div>
         ) : (
           filtered.map((ex) => {
-            const primaryLabel = ex.primaryMuscles?.length
-              ? ex.primaryMuscles.map((m) => ANATOMY_MUSCLE_LABELS[m]).slice(0, 2).join(' · ')
+            const primaryExpanded = expandLegacyMuscleIds(ex.primaryMuscles);
+            const primaryLabel = primaryExpanded.length
+              ? primaryExpanded.map((m) => ANATOMY_MUSCLE_LABELS[m]).slice(0, 2).join(' · ')
               : MUSCLE_GROUP_LABELS[ex.muscleGroup];
             const hasGuide = Boolean(
               (ex.instructions && ex.instructions.length > 0) ||
@@ -273,12 +299,17 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
                       </span>
                     )}
                   </div>
+                  {ex.englishName && ex.englishName !== ex.name && (
+                    <div className="truncate text-[10px] capitalize text-slate-400">
+                      {ex.englishName}
+                    </div>
+                  )}
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                     <span className="font-medium text-rose-600 dark:text-rose-400">
                       {primaryLabel}
                     </span>
                     <span>·</span>
-                    <span>{ex.equipment}</span>
+                    <span>{getEquipmentLabel(ex.equipment)}</span>
                     {hasGuide && (
                       <>
                         <span>·</span>

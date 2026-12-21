@@ -1,13 +1,18 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { X, Search, Info, Plus } from 'lucide-react';
 import {
   ANATOMY_MUSCLE_LABELS,
   Exercise,
+  FineMuscleId,
   MUSCLE_GROUP_LABELS,
-  MuscleGroup
+  MuscleGroup,
+  expandLegacyMuscleIds,
+  getEquipmentLabel
 } from '../types/workout';
+import { matchesExerciseSearch } from '../data/exerciseTranslator';
 import { ExerciseMediaThumb } from './ExerciseMediaThumb';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
+import { FineMuscleFilterBar } from './FineMuscleFilterBar';
 import { haptics } from '../utils/haptics';
 
 interface ExercisePickerModalProps {
@@ -22,14 +27,34 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
   onClose
 }) => {
   const [group, setGroup] = useState<MuscleGroup>('ALL');
+  const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
+  const [includeSecondary, setIncludeSecondary] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
 
-  const filtered = exercises.filter((ex) => {
-    const matchGroup = group === 'ALL' || ex.muscleGroup === group;
-    const matchKey = !keyword.trim() || ex.name.toLowerCase().includes(keyword.trim().toLowerCase());
-    return matchGroup && matchKey;
-  });
+  const filtered = useMemo(() => {
+    return exercises.filter((ex) => {
+      if (fineMuscle) {
+        const prim = expandLegacyMuscleIds(ex.primaryMuscles);
+        const sec = expandLegacyMuscleIds(ex.secondaryMuscles);
+        const matchPrim = prim.includes(fineMuscle);
+        const matchSec = includeSecondary && sec.includes(fineMuscle);
+        if (!matchPrim && !matchSec) return false;
+      } else if (group !== 'ALL' && ex.muscleGroup !== group) {
+        return false;
+      }
+
+      if (!keyword.trim()) return true;
+      return matchesExerciseSearch(keyword, {
+        name: ex.name,
+        englishName: ex.englishName,
+        equipment: ex.equipment,
+        notes: ex.notes,
+        primaryMuscles: ex.primaryMuscles,
+        secondaryMuscles: ex.secondaryMuscles
+      });
+    });
+  }, [exercises, group, fineMuscle, includeSecondary, keyword]);
 
   return (
     <>
@@ -57,42 +82,44 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
             </button>
           </div>
 
-          <div className="space-y-3 border-b border-slate-100 p-4 dark:border-slate-800">
+          <div className="space-y-2.5 border-b border-slate-100 p-4 dark:border-slate-800">
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                placeholder="搜索动作名称（如：卧推、划船、深蹲）..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:placeholder-slate-500"
+                placeholder="搜中文/英文/部位（如：三角肌后束、划船、row）..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0E14] dark:text-white dark:placeholder-slate-500"
               />
-            </div>
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
-              {(Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[]).map((g) => (
+              {keyword && (
                 <button
-                  key={g}
                   type="button"
-                  onClick={() => {
-                    haptics.light();
-                    setGroup(g);
-                  }}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition ${
-                    group === g
-                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700'
-                  }`}
+                  onClick={() => setKeyword('')}
+                  className="absolute right-2.5 top-2 rounded-full p-1 text-slate-400 hover:text-slate-600"
+                  aria-label="清空搜索"
                 >
-                  {MUSCLE_GROUP_LABELS[g]}
+                  <X className="h-3.5 w-3.5" />
                 </button>
-              ))}
+              )}
             </div>
+
+            <FineMuscleFilterBar
+              group={group}
+              fineMuscle={fineMuscle}
+              includeSecondary={includeSecondary}
+              compact
+              onGroupChange={setGroup}
+              onFineMuscleChange={setFineMuscle}
+              onIncludeSecondaryChange={setIncludeSecondary}
+            />
           </div>
 
           <div className="flex-1 divide-y divide-slate-100 overflow-y-auto px-4 dark:divide-slate-800/70">
             {filtered.map((ex) => {
-              const primaryLabel = ex.primaryMuscles?.length
-                ? ex.primaryMuscles.map((m) => ANATOMY_MUSCLE_LABELS[m]).slice(0, 2).join(' · ')
+              const primaryExpanded = expandLegacyMuscleIds(ex.primaryMuscles);
+              const primaryLabel = primaryExpanded.length
+                ? primaryExpanded.map((m) => ANATOMY_MUSCLE_LABELS[m]).slice(0, 2).join(' · ')
                 : MUSCLE_GROUP_LABELS[ex.muscleGroup];
               return (
                 <div
@@ -117,7 +144,7 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
                       </div>
                       <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                         <span className="text-rose-600 dark:text-rose-400">{primaryLabel}</span> ·{' '}
-                        {ex.equipment}
+                        {getEquipmentLabel(ex.equipment)}
                       </div>
                     </div>
                   </div>

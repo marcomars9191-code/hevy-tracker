@@ -1,30 +1,51 @@
 import React from 'react';
 import {
   ANATOMY_MUSCLE_LABELS,
-  FineMuscleId,
-  MUSCLE_GROUP_SHORT_LABELS,
-  MUSCLE_SUBGROUPS,
+  ConcreteMuscleGroup,
+  HOT_SUB_MUSCLES,
   MuscleGroup,
-  QUICK_FINE_MUSCLE_IDS
+  MuscleId,
+  REFINED_MUSCLE_GROUPS
 } from '../types/workout';
 import { haptics } from '../utils/haptics';
 
 interface FineMuscleFilterBarProps {
   group: MuscleGroup;
-  fineMuscle: FineMuscleId | null;
+  fineMuscle: MuscleId | null;
   includeSecondary: boolean;
   onGroupChange: (g: MuscleGroup) => void;
-  onFineMuscleChange: (m: FineMuscleId | null) => void;
+  onFineMuscleChange: (m: MuscleId | null) => void;
   onIncludeSecondaryChange: (v: boolean) => void;
   compact?: boolean;
 }
 
 const GROUPS: MuscleGroup[] = ['ALL', 'CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'ARMS', 'CORE'];
 
+const SHORT_GROUP_LABELS: Record<MuscleGroup, string> = {
+  ALL: '全部',
+  CHEST: '胸部',
+  BACK: '背部',
+  SHOULDERS: '肩部',
+  LEGS: '腿臀',
+  ARMS: '手臂',
+  CORE: '核心'
+};
+
+function getSubMusclesForGroup(group: MuscleGroup): MuscleId[] {
+  if (group === 'ALL') return HOT_SUB_MUSCLES;
+  const entry = REFINED_MUSCLE_GROUPS.find((item) => item.group === group);
+  return entry ? entry.muscles : [];
+}
+
+function isMuscleInGroup(muscle: MuscleId, group: ConcreteMuscleGroup): boolean {
+  const entry = REFINED_MUSCLE_GROUPS.find((item) => item.group === group);
+  return Boolean(entry && entry.muscles.includes(muscle));
+}
+
 /**
  * 二级联动精细肌群筛选栏：
- * - 第一行：6 大肌群 + 「全部」（紧凑短词，手机端一屏尽览）
- * - 第二行：25 个细分部位（如三角肌前/中/后束、上斜方肌、中下斜方肌、菱形肌、上/中/下胸、臀中肌等）
+ * - 第一行：6 大肌群 + 「全部」（紧凑短词，手机端一屏完整展示）
+ * - 第二行：精细部位（三角肌前/中/后束、肩袖肌群、上斜方肌、中下斜方肌、菱形肌/上背、上/中/下胸、臀中/小肌等）
  * - 右侧小开关：切换是否同时匹配「辅助/协同」肌群
  */
 export const FineMuscleFilterBar: React.FC<FineMuscleFilterBarProps> = ({
@@ -36,9 +57,7 @@ export const FineMuscleFilterBar: React.FC<FineMuscleFilterBarProps> = ({
   onIncludeSecondaryChange,
   compact = false
 }) => {
-  const subList: FineMuscleId[] =
-    group === 'ALL' ? QUICK_FINE_MUSCLE_IDS : MUSCLE_SUBGROUPS[group];
-
+  const subList = getSubMusclesForGroup(group);
   const padClass = compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1 text-xs';
 
   return (
@@ -52,8 +71,7 @@ export const FineMuscleFilterBar: React.FC<FineMuscleFilterBarProps> = ({
             onClick={() => {
               haptics.light();
               onGroupChange(g);
-              // 切换大类时，如果已选细化肌群不属于新大类，则自动重置细分选中项
-              if (fineMuscle && g !== 'ALL' && !MUSCLE_SUBGROUPS[g].includes(fineMuscle)) {
+              if (fineMuscle && g !== 'ALL' && !isMuscleInGroup(fineMuscle, g)) {
                 onFineMuscleChange(null);
               }
             }}
@@ -63,7 +81,7 @@ export const FineMuscleFilterBar: React.FC<FineMuscleFilterBarProps> = ({
                 : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700'
             }`}
           >
-            {MUSCLE_GROUP_SHORT_LABELS[g]}
+            {SHORT_GROUP_LABELS[g]}
           </button>
         ))}
       </div>
@@ -83,7 +101,7 @@ export const FineMuscleFilterBar: React.FC<FineMuscleFilterBarProps> = ({
                 : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
-            {group === 'ALL' ? '全部部位' : `全部${MUSCLE_GROUP_SHORT_LABELS[group]}`}
+            {group === 'ALL' ? '全部部位' : `全部${SHORT_GROUP_LABELS[group]}`}
           </button>
 
           {subList.map((m) => {

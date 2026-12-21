@@ -1,9 +1,8 @@
 import React from 'react';
 import {
   ANATOMY_MUSCLE_LABELS,
-  FineMuscleId,
   MuscleId,
-  expandLegacyMuscleIds
+  expandMuscleIds
 } from '../types/workout';
 import { useTheme } from '../context/ThemeContext';
 
@@ -15,11 +14,11 @@ interface MuscleBodyDiagramProps {
 }
 
 /**
- * 双视图纯 SVG 人体肌群解剖图（正面 + 背面 · 25 个细化解剖区域）
+ * 双视图纯 SVG 人体肌群解剖图（正面 + 背面 · 精细解剖分区）
  * - 100% 离线可用，零外链依赖
- * - 独立区分上/中/下胸、三角肌前/中/后束、上斜方肌/中下斜方肌/菱形肌、
- *   上/下腹直肌、前锯肌、肱肌、臀中肌等细化肌群
- * - 自动兼容旧版粗粒度 ID（chest / shoulders / traps / upper_back / abs）
+ * - 独立区分上胸/中胸/下胸、三角肌前/中/后束、肩袖肌群、
+ *   上斜方肌/中下斜方肌/菱形肌/上背、肱肌/肱桡肌、臀中/小肌、下腹等
+ * - 通过 expandMuscleIds() 自动兼容旧版 shoulders / traps 标识
  * - 自动适配浅色与深色模式
  */
 export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
@@ -29,12 +28,12 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
   className = ''
 }) => {
   const { isDark } = useTheme();
-  const expandedPrimary = expandLegacyMuscleIds(primaryMuscles);
-  const primarySet = new Set<FineMuscleId>(expandedPrimary);
-  const expandedSecondary = expandLegacyMuscleIds(secondaryMuscles).filter(
+  const expandedPrimary = expandMuscleIds(primaryMuscles);
+  const primarySet = new Set<MuscleId>(expandedPrimary);
+  const expandedSecondary = expandMuscleIds(secondaryMuscles).filter(
     (m) => !primarySet.has(m)
   );
-  const secondarySet = new Set<FineMuscleId>(expandedSecondary);
+  const secondarySet = new Set<MuscleId>(expandedSecondary);
 
   const baseFill = isDark ? '#273244' : '#CBD5E1';
   const neutralFill = isDark ? '#1E2736' : '#E2E8F0';
@@ -42,13 +41,13 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
   const primaryFill = isDark ? '#F43F5E' : '#E11D48';
   const secondaryFill = '#F59E0B';
 
-  const muscleColor = (id: FineMuscleId) => {
+  const muscleColor = (id: MuscleId) => {
     if (primarySet.has(id)) return primaryFill;
     if (secondarySet.has(id)) return secondaryFill;
     return baseFill;
   };
 
-  const muscleOpacity = (id: FineMuscleId) => {
+  const muscleOpacity = (id: MuscleId) => {
     if (primarySet.has(id)) return 0.97;
     if (secondarySet.has(id)) return 0.88;
     return 1;
@@ -154,15 +153,15 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
             {/* 中胸（胸肋束） */}
             <path
               d="M62 75 Q74 73 88 74 L88 86 Q74 87 61 85 Q60 80 62 75 Z"
-              fill={muscleColor('mid_chest')}
-              fillOpacity={muscleOpacity('mid_chest')}
+              fill={muscleColor('chest')}
+              fillOpacity={muscleOpacity('chest')}
               stroke={strokeColor}
               strokeWidth="1.1"
             />
             <path
               d="M118 75 Q106 73 92 74 L92 86 Q106 87 119 85 Q120 80 118 75 Z"
-              fill={muscleColor('mid_chest')}
-              fillOpacity={muscleOpacity('mid_chest')}
+              fill={muscleColor('chest')}
+              fillOpacity={muscleOpacity('chest')}
               stroke={strokeColor}
               strokeWidth="1.1"
             />
@@ -183,22 +182,6 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
               strokeWidth="1.1"
             />
 
-            {/* 前锯肌（肋骨侧缘） */}
-            <path
-              d="M61 96 L69 98 L70 113 L61 116 Z"
-              fill={muscleColor('serratus')}
-              fillOpacity={muscleOpacity('serratus')}
-              stroke={strokeColor}
-              strokeWidth="1"
-            />
-            <path
-              d="M119 96 L111 98 L110 113 L119 116 Z"
-              fill={muscleColor('serratus')}
-              fillOpacity={muscleOpacity('serratus')}
-              stroke={strokeColor}
-              strokeWidth="1"
-            />
-
             {/* 肱二头肌 */}
             <path
               d="M48 98 Q44 113 46 127 L54 128 Q58 114 57 98 Z"
@@ -215,7 +198,7 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
               strokeWidth="1.1"
             />
 
-            {/* 肱肌（大臂外下缘） */}
+            {/* 肱肌 / 肱桡肌（大臂外下缘） */}
             <path
               d="M43 108 Q40 119 42 130 L46 129 Q44 119 46 109 Z"
               fill={muscleColor('brachialis')}
@@ -251,13 +234,13 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
             <path d="M34 173 Q30 184 34 192 Q39 191 41 182 L42 174 Z" fill={neutralFill} stroke={strokeColor} strokeWidth="1" />
             <path d="M146 173 Q150 184 146 192 Q141 191 139 182 L138 174 Z" fill={neutralFill} stroke={strokeColor} strokeWidth="1" />
 
-            {/* 上腹直肌（上两排） */}
-            <path d="M79 98 L88 98 L88 112 L78 112 Z" fill={muscleColor('upper_abs')} fillOpacity={muscleOpacity('upper_abs')} stroke={strokeColor} strokeWidth="1.1" />
-            <path d="M92 98 L101 98 L102 112 L92 112 Z" fill={muscleColor('upper_abs')} fillOpacity={muscleOpacity('upper_abs')} stroke={strokeColor} strokeWidth="1.1" />
-            <path d="M78 114 L88 114 L88 128 L78 128 Z" fill={muscleColor('upper_abs')} fillOpacity={muscleOpacity('upper_abs')} stroke={strokeColor} strokeWidth="1.1" />
-            <path d="M92 114 L102 114 L102 128 L92 128 Z" fill={muscleColor('upper_abs')} fillOpacity={muscleOpacity('upper_abs')} stroke={strokeColor} strokeWidth="1.1" />
+            {/* 腹直肌（上两排） */}
+            <path d="M79 98 L88 98 L88 112 L78 112 Z" fill={muscleColor('abs')} fillOpacity={muscleOpacity('abs')} stroke={strokeColor} strokeWidth="1.1" />
+            <path d="M92 98 L101 98 L102 112 L92 112 Z" fill={muscleColor('abs')} fillOpacity={muscleOpacity('abs')} stroke={strokeColor} strokeWidth="1.1" />
+            <path d="M78 114 L88 114 L88 128 L78 128 Z" fill={muscleColor('abs')} fillOpacity={muscleOpacity('abs')} stroke={strokeColor} strokeWidth="1.1" />
+            <path d="M92 114 L102 114 L102 128 L92 128 Z" fill={muscleColor('abs')} fillOpacity={muscleOpacity('abs')} stroke={strokeColor} strokeWidth="1.1" />
 
-            {/* 下腹直肌（下两排） */}
+            {/* 下腹（下两排） */}
             <path d="M78 130 L88 130 L88 146 Q83 149 79 145 Z" fill={muscleColor('lower_abs')} fillOpacity={muscleOpacity('lower_abs')} stroke={strokeColor} strokeWidth="1.1" />
             <path d="M92 130 L102 130 L101 145 Q97 149 92 146 Z" fill={muscleColor('lower_abs')} fillOpacity={muscleOpacity('lower_abs')} stroke={strokeColor} strokeWidth="1.1" />
             <path d="M80 149 L88 150 L88 165 Q83 162 80 149 Z" fill={muscleColor('lower_abs')} fillOpacity={muscleOpacity('lower_abs')} stroke={strokeColor} strokeWidth="1.1" />
@@ -265,32 +248,32 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
 
             {/* 腹斜肌 */}
             <path
-              d="M61 117 Q68 114 75 113 L75 147 Q67 148 63 139 Q61 129 61 117 Z"
+              d="M61 97 Q69 98 75 100 L75 147 Q67 148 63 139 Q61 118 61 97 Z"
               fill={muscleColor('obliques')}
               fillOpacity={muscleOpacity('obliques')}
               stroke={strokeColor}
               strokeWidth="1.1"
             />
             <path
-              d="M119 117 Q112 114 105 113 L105 147 Q113 148 117 139 Q119 129 119 117 Z"
+              d="M119 97 Q111 98 105 100 L105 147 Q113 148 117 139 Q119 118 119 97 Z"
               fill={muscleColor('obliques')}
               fillOpacity={muscleOpacity('obliques')}
               stroke={strokeColor}
               strokeWidth="1.1"
             />
 
-            {/* 臀中肌外侧可见缘 */}
+            {/* 臀中/小肌外侧可见缘 */}
             <path
               d="M59 144 Q62 153 62 161 L56 159 Q56 151 59 144 Z"
-              fill={muscleColor('glute_med')}
-              fillOpacity={muscleOpacity('glute_med')}
+              fill={muscleColor('abductors')}
+              fillOpacity={muscleOpacity('abductors')}
               stroke={strokeColor}
               strokeWidth="1"
             />
             <path
               d="M121 144 Q118 153 118 161 L124 159 Q124 151 121 144 Z"
-              fill={muscleColor('glute_med')}
-              fillOpacity={muscleOpacity('glute_med')}
+              fill={muscleColor('abductors')}
+              fillOpacity={muscleOpacity('abductors')}
               stroke={strokeColor}
               strokeWidth="1"
             />
@@ -381,18 +364,34 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
               strokeWidth="1.1"
             />
 
-            {/* 菱形肌（肩胛内侧） */}
+            {/* 肩袖肌群（冈下肌/小圆肌外侧条带） */}
+            <path
+              d="M64 82 Q61 91 65 98 L73 94 Q71 86 67 80 Z"
+              fill={muscleColor('rotator_cuff')}
+              fillOpacity={muscleOpacity('rotator_cuff')}
+              stroke={strokeColor}
+              strokeWidth="1"
+            />
+            <path
+              d="M116 82 Q119 91 115 98 L107 94 Q109 86 113 80 Z"
+              fill={muscleColor('rotator_cuff')}
+              fillOpacity={muscleOpacity('rotator_cuff')}
+              stroke={strokeColor}
+              strokeWidth="1"
+            />
+
+            {/* 菱形肌 / 上背（肩胛内侧） */}
             <path
               d="M68 69 L84 71 L84 91 L67 89 Z"
-              fill={muscleColor('rhomboids')}
-              fillOpacity={muscleOpacity('rhomboids')}
+              fill={muscleColor('upper_back')}
+              fillOpacity={muscleOpacity('upper_back')}
               stroke={strokeColor}
               strokeWidth="1.1"
             />
             <path
               d="M112 69 L96 71 L96 91 L113 89 Z"
-              fill={muscleColor('rhomboids')}
-              fillOpacity={muscleOpacity('rhomboids')}
+              fill={muscleColor('upper_back')}
+              fillOpacity={muscleOpacity('upper_back')}
               stroke={strokeColor}
               strokeWidth="1.1"
             />
@@ -468,7 +467,7 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
               strokeWidth="1.1"
             />
 
-            {/* 肱肌外缘 */}
+            {/* 肱肌 / 肱桡肌外缘 */}
             <path
               d="M43 108 Q40 120 42 130 L46 129 Q44 119 46 109 Z"
               fill={muscleColor('brachialis')}
@@ -492,18 +491,18 @@ export const MuscleBodyDiagram: React.FC<MuscleBodyDiagramProps> = ({
             <path d="M34 173 Q30 184 34 192 Q39 191 41 182 L42 174 Z" fill={neutralFill} stroke={strokeColor} strokeWidth="1" />
             <path d="M146 173 Q150 184 146 192 Q141 191 139 182 L138 174 Z" fill={neutralFill} stroke={strokeColor} strokeWidth="1" />
 
-            {/* 臀中肌（上外侧弧带） */}
+            {/* 臀中/小肌（上外侧弧带） */}
             <path
               d="M60 147 Q70 147 80 151 L78 159 Q67 156 59 158 Q58 152 60 147 Z"
-              fill={muscleColor('glute_med')}
-              fillOpacity={muscleOpacity('glute_med')}
+              fill={muscleColor('abductors')}
+              fillOpacity={muscleOpacity('abductors')}
               stroke={strokeColor}
               strokeWidth="1.1"
             />
             <path
               d="M120 147 Q110 147 100 151 L102 159 Q113 156 121 158 Q122 152 120 147 Z"
-              fill={muscleColor('glute_med')}
-              fillOpacity={muscleOpacity('glute_med')}
+              fill={muscleColor('abductors')}
+              fillOpacity={muscleOpacity('abductors')}
               stroke={strokeColor}
               strokeWidth="1.1"
             />

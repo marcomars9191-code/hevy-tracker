@@ -3,13 +3,17 @@ import { X, Search, Info, Plus } from 'lucide-react';
 import {
   ANATOMY_MUSCLE_LABELS,
   Exercise,
-  FineMuscleId,
   MUSCLE_GROUP_LABELS,
   MuscleGroup,
-  expandLegacyMuscleIds,
-  getEquipmentLabel
+  MuscleId,
+  expandMuscleIds,
+  matchesSubMuscleFilter
 } from '../types/workout';
-import { matchesExerciseSearch } from '../data/exerciseTranslator';
+import {
+  buildExerciseSearchBlob,
+  getEquipmentZhLabel,
+  matchesSearchBlob
+} from '../data/exerciseTranslator';
 import { ExerciseMediaThumb } from './ExerciseMediaThumb';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
 import { FineMuscleFilterBar } from './FineMuscleFilterBar';
@@ -27,33 +31,51 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
   onClose
 }) => {
   const [group, setGroup] = useState<MuscleGroup>('ALL');
-  const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
+  const [fineMuscle, setFineMuscle] = useState<MuscleId | null>(null);
   const [includeSecondary, setIncludeSecondary] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [previewExercise, setPreviewExercise] = useState<Exercise | null>(null);
 
   const filtered = useMemo(() => {
-    return exercises.filter((ex) => {
+    const hasQuery = Boolean(keyword.trim());
+    const matched: Array<{ ex: Exercise; rank: number }> = [];
+
+    for (const ex of exercises) {
+      let rank = 0;
       if (fineMuscle) {
-        const prim = expandLegacyMuscleIds(ex.primaryMuscles);
-        const sec = expandLegacyMuscleIds(ex.secondaryMuscles);
-        const matchPrim = prim.includes(fineMuscle);
-        const matchSec = includeSecondary && sec.includes(fineMuscle);
-        if (!matchPrim && !matchSec) return false;
+        const hit = matchesSubMuscleFilter(
+          ex.primaryMuscles,
+          ex.secondaryMuscles,
+          fineMuscle,
+          !includeSecondary
+        );
+        if (!hit) continue;
+        rank = hit === 'PRIMARY' ? 0 : 1;
       } else if (group !== 'ALL' && ex.muscleGroup !== group) {
-        return false;
+        continue;
       }
 
-      if (!keyword.trim()) return true;
-      return matchesExerciseSearch(keyword, {
-        name: ex.name,
-        englishName: ex.englishName,
-        equipment: ex.equipment,
-        notes: ex.notes,
-        primaryMuscles: ex.primaryMuscles,
-        secondaryMuscles: ex.secondaryMuscles
-      });
-    });
+      if (hasQuery) {
+        const blob = buildExerciseSearchBlob({
+          name: ex.name,
+          nameEn: ex.nameEn,
+          muscleGroup: ex.muscleGroup,
+          equipment: ex.equipment,
+          primaryMuscles: ex.primaryMuscles,
+          secondaryMuscles: ex.secondaryMuscles,
+          notes: ex.notes
+        });
+        if (!matchesSearchBlob(blob, keyword)) continue;
+      }
+
+      matched.push({ ex, rank });
+    }
+
+    if (fineMuscle) {
+      matched.sort((a, b) => a.rank - b.rank);
+    }
+
+    return matched.map((m) => m.ex);
   }, [exercises, group, fineMuscle, includeSecondary, keyword]);
 
   return (
@@ -117,7 +139,7 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
 
           <div className="flex-1 divide-y divide-slate-100 overflow-y-auto px-4 dark:divide-slate-800/70">
             {filtered.map((ex) => {
-              const primaryExpanded = expandLegacyMuscleIds(ex.primaryMuscles);
+              const primaryExpanded = expandMuscleIds(ex.primaryMuscles);
               const primaryLabel = primaryExpanded.length
                 ? primaryExpanded.map((m) => ANATOMY_MUSCLE_LABELS[m]).slice(0, 2).join(' · ')
                 : MUSCLE_GROUP_LABELS[ex.muscleGroup];
@@ -144,7 +166,7 @@ export const ExercisePickerModal: React.FC<ExercisePickerModalProps> = ({
                       </div>
                       <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                         <span className="text-rose-600 dark:text-rose-400">{primaryLabel}</span> ·{' '}
-                        {getEquipmentLabel(ex.equipment)}
+                        {getEquipmentZhLabel(ex.equipment)}
                       </div>
                     </div>
                   </div>

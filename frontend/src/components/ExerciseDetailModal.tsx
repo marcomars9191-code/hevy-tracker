@@ -16,15 +16,13 @@ import {
 } from 'lucide-react';
 import {
   ANATOMY_MUSCLE_LABELS,
-  ConcreteMuscleGroup,
   Exercise,
-  FineMuscleId,
   MUSCLE_GROUP_LABELS,
-  MUSCLE_GROUP_SHORT_LABELS,
-  MUSCLE_SUBGROUPS,
-  expandLegacyMuscleIds,
-  getEquipmentLabel
+  MuscleId,
+  REFINED_MUSCLE_GROUPS,
+  expandMuscleIds
 } from '../types/workout';
+import { getEquipmentZhLabel } from '../data/exerciseTranslator';
 import { MuscleBodyDiagram } from './MuscleBodyDiagram';
 import { getDefaultMusclesForGroup } from '../data/exerciseGuides';
 import { workoutApi } from '../api/client';
@@ -36,15 +34,6 @@ interface ExerciseDetailModalProps {
   onUpdated?: (updated: Exercise) => void;
   onOpenDatasetSync?: () => void;
 }
-
-const GROUP_ORDER: ConcreteMuscleGroup[] = [
-  'CHEST',
-  'BACK',
-  'SHOULDERS',
-  'LEGS',
-  'ARMS',
-  'CORE'
-];
 
 export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   exercise,
@@ -71,13 +60,13 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const [draftTips, setDraftTips] = useState((exercise.tips || []).join('\n'));
   const [draftImageUrl, setDraftImageUrl] = useState(exercise.imageUrl || '');
   const [draftGifUrl, setDraftGifUrl] = useState(exercise.gifUrl || '');
-  const [draftPrimary, setDraftPrimary] = useState<FineMuscleId[]>(() => {
-    const exp = expandLegacyMuscleIds(exercise.primaryMuscles);
+  const [draftPrimary, setDraftPrimary] = useState<MuscleId[]>(() => {
+    const exp = expandMuscleIds(exercise.primaryMuscles);
     return exp.length > 0 ? exp : getDefaultMusclesForGroup(exercise.muscleGroup).primary;
   });
-  const [draftSecondary, setDraftSecondary] = useState<FineMuscleId[]>(() => {
-    const prim = new Set(expandLegacyMuscleIds(exercise.primaryMuscles));
-    const exp = expandLegacyMuscleIds(exercise.secondaryMuscles).filter((m) => !prim.has(m));
+  const [draftSecondary, setDraftSecondary] = useState<MuscleId[]>(() => {
+    const prim = new Set<MuscleId>(expandMuscleIds(exercise.primaryMuscles));
+    const exp = expandMuscleIds(exercise.secondaryMuscles).filter((m) => !prim.has(m));
     return exp.length > 0
       ? exp
       : getDefaultMusclesForGroup(exercise.muscleGroup).secondary.filter((m) => !prim.has(m));
@@ -94,10 +83,10 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     setDraftImageUrl(exercise.imageUrl || '');
     setDraftGifUrl(exercise.gifUrl || '');
     const def = getDefaultMusclesForGroup(exercise.muscleGroup);
-    const prim = expandLegacyMuscleIds(exercise.primaryMuscles);
+    const prim = expandMuscleIds(exercise.primaryMuscles);
     const resolvedPrim = prim.length > 0 ? prim : def.primary;
-    const primSet = new Set(resolvedPrim);
-    const sec = expandLegacyMuscleIds(exercise.secondaryMuscles).filter((m) => !primSet.has(m));
+    const primSet = new Set<MuscleId>(resolvedPrim);
+    const sec = expandMuscleIds(exercise.secondaryMuscles).filter((m) => !primSet.has(m));
     setDraftPrimary(resolvedPrim);
     setDraftSecondary(sec);
   }, [exercise]);
@@ -123,18 +112,18 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   }, [currentSrc]);
 
   const effectivePrimary = (() => {
-    const exp = expandLegacyMuscleIds(exercise.primaryMuscles);
+    const exp = expandMuscleIds(exercise.primaryMuscles);
     return exp.length > 0 ? exp : getDefaultMusclesForGroup(exercise.muscleGroup).primary;
   })();
   const effectiveSecondary = (() => {
-    const primSet = new Set(effectivePrimary);
-    return expandLegacyMuscleIds(exercise.secondaryMuscles).filter((m) => !primSet.has(m));
+    const primSet = new Set<MuscleId>(effectivePrimary);
+    return expandMuscleIds(exercise.secondaryMuscles).filter((m) => !primSet.has(m));
   })();
 
   const instructions = exercise.instructions || [];
   const tips = exercise.tips || [];
 
-  const togglePrimary = (id: FineMuscleId) => {
+  const togglePrimary = (id: MuscleId) => {
     haptics.light();
     setDraftPrimary((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -142,7 +131,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     setDraftSecondary((prev) => prev.filter((x) => x !== id));
   };
 
-  const toggleSecondary = (id: FineMuscleId) => {
+  const toggleSecondary = (id: MuscleId) => {
     haptics.light();
     if (draftPrimary.includes(id)) return;
     setDraftSecondary((prev) =>
@@ -205,9 +194,9 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </span>
               )}
             </div>
-            {exercise.englishName && exercise.englishName !== exercise.name && (
+            {exercise.nameEn && exercise.nameEn !== exercise.name && (
               <div className="mt-0.5 truncate text-[11px] capitalize text-slate-400">
-                {exercise.englishName}
+                {exercise.nameEn}
               </div>
             )}
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -215,7 +204,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
               </span>
               <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                {getEquipmentLabel(exercise.equipment)}
+                {getEquipmentZhLabel(exercise.equipment)}
               </span>
               {exercise.datasetId && (
                 <span className="font-mono text-[10px] text-slate-400">
@@ -337,18 +326,18 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </div>
               </div>
 
-              {/* 25 个细化主练肌群（按大类分组） */}
+              {/* 精细主练肌群（按 6 大类分组） */}
               <div>
                 <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
                   主练肌群（精细部位，玫瑰红高亮）
                 </div>
                 <div className="mt-2 space-y-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-[#0B0E14]/50">
-                  {GROUP_ORDER.map((g) => (
-                    <div key={`gp-${g}`} className="flex flex-wrap items-center gap-1.5">
+                  {REFINED_MUSCLE_GROUPS.map(({ group, label, muscles }) => (
+                    <div key={`gp-${group}`} className="flex flex-wrap items-center gap-1.5">
                       <span className="w-8 shrink-0 text-[10px] font-bold text-slate-400">
-                        {MUSCLE_GROUP_SHORT_LABELS[g]}
+                        {label}
                       </span>
-                      {MUSCLE_SUBGROUPS[g].map((m) => {
+                      {muscles.map((m) => {
                         const active = draftPrimary.includes(m);
                         return (
                           <button
@@ -371,18 +360,18 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </div>
               </div>
 
-              {/* 25 个细化协同肌群（按大类分组） */}
+              {/* 精细协同肌群（按 6 大类分组） */}
               <div>
                 <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
                   辅助 / 协同肌群（琥珀黄高亮）
                 </div>
                 <div className="mt-2 space-y-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-[#0B0E14]/50">
-                  {GROUP_ORDER.map((g) => (
-                    <div key={`gs-${g}`} className="flex flex-wrap items-center gap-1.5">
+                  {REFINED_MUSCLE_GROUPS.map(({ group, label, muscles }) => (
+                    <div key={`gs-${group}`} className="flex flex-wrap items-center gap-1.5">
                       <span className="w-8 shrink-0 text-[10px] font-bold text-slate-400">
-                        {MUSCLE_GROUP_SHORT_LABELS[g]}
+                        {label}
                       </span>
-                      {MUSCLE_SUBGROUPS[g].map((m) => {
+                      {muscles.map((m) => {
                         const isPrim = draftPrimary.includes(m);
                         const active = draftSecondary.includes(m) && !isPrim;
                         return (
@@ -545,7 +534,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       该动作暂未关联在线示范动图
                     </div>
                     <p className="max-w-xs text-[11px] leading-relaxed text-slate-400">
-                      前往「在线图库」同步 hasaneyldrm/exercises-dataset（1,324 个动作），即可自动匹配 GIF 动图与细化肌群。
+                      前往「在线图库」同步 hasaneyldrm/exercises-dataset（1,324 个动作），即可自动匹配 GIF 动图与细分肌群。
                     </p>
                     {onOpenDatasetSync && (
                       <button
@@ -576,7 +565,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 )}
               </div>
 
-              {/* 25 部位精细肌群人体图 */}
+              {/* 精细肌群人体图 */}
               <div>
                 <div className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   训练肌群人体图（精细解剖分区）

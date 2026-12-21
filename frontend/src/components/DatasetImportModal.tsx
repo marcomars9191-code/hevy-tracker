@@ -13,13 +13,12 @@ import {
 import {
   ANATOMY_MUSCLE_LABELS,
   Exercise,
-  FineMuscleId,
-  MUSCLE_GROUP_SHORT_LABELS,
   MuscleGroup,
-  expandLegacyMuscleIds
+  MuscleId,
+  matchesSubMuscleFilter
 } from '../types/workout';
 import { EXERCISES_DATASET_ATTRIBUTION } from '../data/exerciseGuides';
-import { matchesExerciseSearch } from '../data/exerciseTranslator';
+import { matchesSearchBlob } from '../data/exerciseTranslator';
 import {
   SlimDatasetExercise,
   buildPatchFromDatasetItem,
@@ -39,6 +38,16 @@ interface DatasetImportModalProps {
   onChanged: () => void | Promise<void>;
 }
 
+const SHORT_GROUP_LABELS: Record<MuscleGroup, string> = {
+  ALL: '全部',
+  CHEST: '胸部',
+  BACK: '背部',
+  SHOULDERS: '肩部',
+  LEGS: '腿臀',
+  ARMS: '手臂',
+  CORE: '核心'
+};
+
 export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
   existingExercises,
   onClose,
@@ -54,7 +63,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
 
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<MuscleGroup>('ALL');
-  const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
+  const [fineMuscle, setFineMuscle] = useState<MuscleId | null>(null);
   const [includeSecondary, setIncludeSecondary] = useState(false);
   const [visibleCount, setVisibleCount] = useState(40);
   const [importingId, setImportingId] = useState<string | null>(null);
@@ -63,19 +72,14 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     let active = true;
     (async () => {
       try {
-        const [meta, loaded] = await Promise.all([
+        const [meta, items] = await Promise.all([
           getCachedDatasetMeta(),
           loadCachedDataset()
         ]);
         if (!active) return;
-        if (loaded && loaded.items.length > 0) {
-          setCatalog(loaded.items);
+        if (items && items.length > 0) {
+          setCatalog(items);
           setSyncedAt(meta?.syncedAtMs || Date.now());
-          if (loaded.upgradedFromV1) {
-            setNoticeMsg(
-              `已自动为本地缓存的 ${loaded.items.length} 个动作补全中文名称与 25 部位精细肌群分类。`
-            );
-          }
         }
       } finally {
         if (active) setLoadingCache(false);
@@ -97,7 +101,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
       setCatalog(items);
       setSyncedAt(Date.now());
       haptics.success();
-      setNoticeMsg(`已同步并缓存 ${items.length} 个中文动作索引与细化肌群分类。`);
+      setNoticeMsg(`已同步并缓存 ${items.length} 个中文动作索引与细分肌群分类。`);
     } catch (err) {
       haptics.warning();
       setErrorMsg(err instanceof Error ? err.message : '同步失败，请稍后重试');
@@ -113,10 +117,14 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     setNoticeMsg('');
     const patches: Array<{ id: number; patch: Partial<Omit<Exercise, 'id'>> }> = [];
     for (const ex of existingExercises) {
+      const hasLegacyCoarse =
+        ex.primaryMuscles?.some((m) => m === 'shoulders' || m === 'traps') ||
+        ex.secondaryMuscles?.some((m) => m === 'shoulders' || m === 'traps');
       if (
         ex.gifUrl &&
         ex.imageUrl &&
-        ex.englishName &&
+        ex.nameEn &&
+        !hasLegacyCoarse &&
         ex.instructions &&
         ex.instructions.length > 0
       ) {
@@ -132,14 +140,14 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     }
 
     if (patches.length === 0) {
-      setNoticeMsg('当前所有可匹配的动作均已补全图解与英文匹配信息。');
+      setNoticeMsg('当前所有可匹配的动作均已补全图解与细分肌群信息。');
       return;
     }
 
     const updatedCount = await workoutApi.bulkPatchExercises(patches);
     await onChanged();
     haptics.success();
-    setNoticeMsg(`已自动为 ${updatedCount} 个本地动作补全 GIF 动图、示意图与细化肌群！`);
+    setNoticeMsg(`已自动为 ${updatedCount} 个本地动作补全 GIF 动图、示意图与细分肌群！`);
   };
 
   const importedIdSet = useMemo(() => {
@@ -147,35 +155,42 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     for (const ex of existingExercises) {
       if (ex.datasetId) s.add(ex.datasetId);
       s.add(ex.name.trim().toLowerCase());
-      if (ex.englishName) s.add(ex.englishName.trim().toLowerCase());
+      if (ex.nameEn) s.add(ex.nameEn.trim().toLowerCase());
     }
     return s;
   }, [existingExercises]);
 
   const filtered = useMemo(() => {
-    return catalog.filter((item) => {
+    const hasQuery = Boolean(query.trim());
+    const matched: Array<{ item: SlimDatasetExercise; rank: number }> = [];
+
+    for (const item of catalog) {
+      let rank = 0;
       if (fineMuscle) {
-        const prim = expandLegacyMuscleIds(item.primaryMuscles);
-        const sec = expandLegacyMuscleIds(item.secondaryMuscles);
-        const matchPrim = prim.includes(fineMuscle);
-        const matchSec = includeSecondary && sec.includes(fineMuscle);
-        if (!matchPrim && !matchSec) return false;
+        const hit = matchesSubMuscleFilter(
+          item.primaryMuscles,
+          item.secondaryMuscles,
+          fineMuscle,
+          !includeSecondary
+        );
+        if (!hit) continue;
+        rank = hit === 'PRIMARY' ? 0 : 1;
       } else if (group !== 'ALL' && item.muscleGroup !== group) {
-        return false;
+        continue;
       }
 
-      if (!query.trim()) return true;
-      return matchesExerciseSearch(query, {
-        name: item.nameZh,
-        englishName: item.name,
-        equipment: item.equipment,
-        equipmentZh: item.equipmentZh,
-        target: item.target,
-        bodyPart: item.bodyPart,
-        primaryMuscles: item.primaryMuscles,
-        secondaryMuscles: item.secondaryMuscles
-      });
-    });
+      if (hasQuery && !matchesSearchBlob(item.searchBlob, query)) {
+        continue;
+      }
+
+      matched.push({ item, rank });
+    }
+
+    if (fineMuscle) {
+      matched.sort((a, b) => a.rank - b.rank);
+    }
+
+    return matched.map((m) => m.item);
   }, [catalog, query, group, fineMuscle, includeSecondary]);
 
   const visibleItems = filtered.slice(0, visibleCount);
@@ -187,14 +202,12 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
       const targetName = item.nameZh || item.name;
       await workoutApi.createExercise({
         name: targetName,
-        englishName: item.name,
+        nameEn: item.name,
         muscleGroup: item.muscleGroup,
         equipment: item.equipment,
         notes: item.primaryMuscles.length
           ? `主练：${item.primaryMuscles.map((m) => ANATOMY_MUSCLE_LABELS[m]).join('、')}`
-          : item.target
-          ? `目标肌群：${item.target}`
-          : '',
+          : item.targetZh || (item.target ? `目标肌群：${item.target}` : ''),
         datasetId: item.id,
         imageUrl: item.imageUrl,
         gifUrl: item.gifUrl,
@@ -324,7 +337,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
               尚未下载在线动作索引
             </div>
             <p className="max-w-xs text-xs leading-relaxed text-slate-400">
-              建议在 Wi-Fi 下点击上方「下载图库」。索引会自动转为中文并按 25 个细化肌群分类缓存在 IndexedDB，不占 localStorage 空间。
+              建议在 Wi-Fi 下点击上方「下载图库」。索引会自动转为中文并按细分肌群分类缓存在 IndexedDB，不占 localStorage 空间。
             </p>
           </div>
         ) : (
@@ -411,7 +424,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
                             </div>
                           )}
                           <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400">
-                            <span>{MUSCLE_GROUP_SHORT_LABELS[item.muscleGroup]}</span>
+                            <span>{SHORT_GROUP_LABELS[item.muscleGroup]}</span>
                             <span>·</span>
                             <span>{item.equipmentZh || item.equipment}</span>
                             {primaryLabels && (

@@ -11,13 +11,17 @@ import {
   ANATOMY_MUSCLE_LABELS,
   ConcreteMuscleGroup,
   Exercise,
-  FineMuscleId,
   MUSCLE_GROUP_LABELS,
   MuscleGroup,
-  expandLegacyMuscleIds,
-  getEquipmentLabel
+  MuscleId,
+  expandMuscleIds,
+  matchesSubMuscleFilter
 } from '../types/workout';
-import { matchesExerciseSearch } from '../data/exerciseTranslator';
+import {
+  buildExerciseSearchBlob,
+  getEquipmentZhLabel,
+  matchesSearchBlob
+} from '../data/exerciseTranslator';
 import { workoutApi } from '../api/client';
 import { haptics } from '../utils/haptics';
 import { ExerciseMediaThumb } from '../components/ExerciseMediaThumb';
@@ -41,7 +45,7 @@ const CONCRETE_GROUPS: ConcreteMuscleGroup[] = [
 
 export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefresh }) => {
   const [group, setGroup] = useState<MuscleGroup>('ALL');
-  const [fineMuscle, setFineMuscle] = useState<FineMuscleId | null>(null);
+  const [fineMuscle, setFineMuscle] = useState<MuscleId | null>(null);
   const [includeSecondary, setIncludeSecondary] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -57,27 +61,45 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
   const [submitting, setSubmitting] = useState(false);
 
   const filtered = useMemo(() => {
-    return exercises.filter((ex) => {
+    const hasQuery = Boolean(keyword.trim());
+    const matched: Array<{ ex: Exercise; rank: number }> = [];
+
+    for (const ex of exercises) {
+      let rank = 0;
       if (fineMuscle) {
-        const prim = expandLegacyMuscleIds(ex.primaryMuscles);
-        const sec = expandLegacyMuscleIds(ex.secondaryMuscles);
-        const matchPrim = prim.includes(fineMuscle);
-        const matchSec = includeSecondary && sec.includes(fineMuscle);
-        if (!matchPrim && !matchSec) return false;
+        const hit = matchesSubMuscleFilter(
+          ex.primaryMuscles,
+          ex.secondaryMuscles,
+          fineMuscle,
+          !includeSecondary
+        );
+        if (!hit) continue;
+        rank = hit === 'PRIMARY' ? 0 : 1;
       } else if (group !== 'ALL' && ex.muscleGroup !== group) {
-        return false;
+        continue;
       }
 
-      if (!keyword.trim()) return true;
-      return matchesExerciseSearch(keyword, {
-        name: ex.name,
-        englishName: ex.englishName,
-        equipment: ex.equipment,
-        notes: ex.notes,
-        primaryMuscles: ex.primaryMuscles,
-        secondaryMuscles: ex.secondaryMuscles
-      });
-    });
+      if (hasQuery) {
+        const blob = buildExerciseSearchBlob({
+          name: ex.name,
+          nameEn: ex.nameEn,
+          muscleGroup: ex.muscleGroup,
+          equipment: ex.equipment,
+          primaryMuscles: ex.primaryMuscles,
+          secondaryMuscles: ex.secondaryMuscles,
+          notes: ex.notes
+        });
+        if (!matchesSearchBlob(blob, keyword)) continue;
+      }
+
+      matched.push({ ex, rank });
+    }
+
+    if (fineMuscle) {
+      matched.sort((a, b) => a.rank - b.rank);
+    }
+
+    return matched.map((m) => m.ex);
   }, [exercises, group, fineMuscle, includeSecondary, keyword]);
 
   const withMediaCount = useMemo(
@@ -130,7 +152,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
             动作库 ({exercises.length})
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            已配图 {withMediaCount} 个 · 25 部位精细肌群分类，点击查看图解与要领
+            已配图 {withMediaCount} 个 · 细分肌群筛选，点击查看图解与要领
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -265,7 +287,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
           </div>
         ) : (
           filtered.map((ex) => {
-            const primaryExpanded = expandLegacyMuscleIds(ex.primaryMuscles);
+            const primaryExpanded = expandMuscleIds(ex.primaryMuscles);
             const primaryLabel = primaryExpanded.length
               ? primaryExpanded.map((m) => ANATOMY_MUSCLE_LABELS[m]).slice(0, 2).join(' · ')
               : MUSCLE_GROUP_LABELS[ex.muscleGroup];
@@ -299,9 +321,9 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
                       </span>
                     )}
                   </div>
-                  {ex.englishName && ex.englishName !== ex.name && (
+                  {ex.nameEn && ex.nameEn !== ex.name && (
                     <div className="truncate text-[10px] capitalize text-slate-400">
-                      {ex.englishName}
+                      {ex.nameEn}
                     </div>
                   )}
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
@@ -309,7 +331,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
                       {primaryLabel}
                     </span>
                     <span>·</span>
-                    <span>{getEquipmentLabel(ex.equipment)}</span>
+                    <span>{getEquipmentZhLabel(ex.equipment)}</span>
                     {hasGuide && (
                       <>
                         <span>·</span>

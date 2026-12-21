@@ -1,51 +1,183 @@
 export type MuscleGroup = 'ALL' | 'CHEST' | 'BACK' | 'SHOULDERS' | 'LEGS' | 'ARMS' | 'CORE';
+export type ConcreteMuscleGroup = Exclude<MuscleGroup, 'ALL'>;
 export type SetType = 'WARMUP' | 'NORMAL' | 'DROP' | 'FAILURE';
 export type VolumeStatus = 'LOW' | 'MAINTENANCE' | 'OPTIMAL' | 'HIGH';
 
-/** 精细解剖肌群标识（用于正面/背面人体肌群图高亮） */
-export type MuscleId =
-  | 'chest'
-  | 'shoulders'
+/**
+ * 精细解剖肌群标识（25 个标准细化部位 + 5 个旧版兼容别名）
+ * 标准 25 部位覆盖：
+ * - 胸部：上胸 / 中胸 / 下胸
+ * - 肩部：三角肌前束 / 三角肌中束 / 三角肌后束
+ * - 背部：上斜方肌 / 中下斜方肌 / 菱形肌 / 背阔肌 / 下背/竖脊肌
+ * - 手臂：肱二头肌 / 肱肌 / 肱三头肌 / 前臂肌群
+ * - 腿部：股四头肌 / 腘绳肌 / 臀大肌 / 臀中肌 / 大腿内收肌 / 小腿肌群
+ * - 核心：上腹直肌 / 下腹直肌 / 腹斜肌 / 前锯肌
+ */
+export type FineMuscleId =
+  | 'upper_chest'
+  | 'mid_chest'
+  | 'lower_chest'
+  | 'front_delts'
+  | 'side_delts'
   | 'rear_delts'
-  | 'traps'
-  | 'upper_back'
+  | 'upper_traps'
+  | 'mid_lower_traps'
+  | 'rhomboids'
   | 'lats'
   | 'lower_back'
   | 'biceps'
+  | 'brachialis'
   | 'triceps'
   | 'forearms'
-  | 'abs'
-  | 'obliques'
-  | 'glutes'
   | 'quads'
   | 'hamstrings'
+  | 'glutes'
+  | 'glute_med'
   | 'adductors'
-  | 'calves';
+  | 'calves'
+  | 'upper_abs'
+  | 'lower_abs'
+  | 'obliques'
+  | 'serratus';
+
+/** 兼容旧版粗粒度 ID（仅用于历史记录/旧 JSON 备份无损读取） */
+export type LegacyMuscleId = 'chest' | 'shoulders' | 'traps' | 'upper_back' | 'abs';
+
+export type MuscleId = FineMuscleId | LegacyMuscleId;
 
 export const ANATOMY_MUSCLE_LABELS: Record<MuscleId, string> = {
-  chest: '胸大肌',
-  shoulders: '三角肌前/中束',
+  // 胸部
+  upper_chest: '上胸',
+  mid_chest: '中胸',
+  lower_chest: '下胸',
+  // 肩部
+  front_delts: '三角肌前束',
+  side_delts: '三角肌中束',
   rear_delts: '三角肌后束',
-  traps: '斜方肌',
-  upper_back: '中上背/菱形肌',
+  // 背部
+  upper_traps: '上斜方肌',
+  mid_lower_traps: '中下斜方肌',
+  rhomboids: '菱形肌',
   lats: '背阔肌',
   lower_back: '下背/竖脊肌',
+  // 手臂
   biceps: '肱二头肌',
+  brachialis: '肱肌',
   triceps: '肱三头肌',
   forearms: '前臂肌群',
-  abs: '腹直肌',
-  obliques: '腹斜肌',
-  glutes: '臀大肌',
+  // 腿部
   quads: '股四头肌',
   hamstrings: '腘绳肌',
+  glutes: '臀大肌',
+  glute_med: '臀中肌',
   adductors: '大腿内收肌',
-  calves: '小腿肌群'
+  calves: '小腿肌群',
+  // 核心
+  upper_abs: '上腹直肌',
+  lower_abs: '下腹直肌',
+  obliques: '腹斜肌',
+  serratus: '前锯肌',
+  // 旧版兼容别名
+  chest: '胸大肌',
+  shoulders: '三角肌',
+  traps: '斜方肌',
+  upper_back: '中上背/菱形肌',
+  abs: '腹直肌'
 };
+
+/** 6 大肌群与 25 个细化解剖肌群的二级联动映射 */
+export const MUSCLE_SUBGROUPS: Record<ConcreteMuscleGroup, FineMuscleId[]> = {
+  CHEST: ['upper_chest', 'mid_chest', 'lower_chest'],
+  BACK: ['upper_traps', 'mid_lower_traps', 'rhomboids', 'lats', 'lower_back'],
+  SHOULDERS: ['front_delts', 'side_delts', 'rear_delts'],
+  LEGS: ['quads', 'hamstrings', 'glutes', 'glute_med', 'adductors', 'calves'],
+  ARMS: ['biceps', 'brachialis', 'triceps', 'forearms'],
+  CORE: ['upper_abs', 'lower_abs', 'obliques', 'serratus']
+};
+
+export const ALL_FINE_MUSCLE_IDS: FineMuscleId[] = [
+  ...MUSCLE_SUBGROUPS.CHEST,
+  ...MUSCLE_SUBGROUPS.BACK,
+  ...MUSCLE_SUBGROUPS.SHOULDERS,
+  ...MUSCLE_SUBGROUPS.LEGS,
+  ...MUSCLE_SUBGROUPS.ARMS,
+  ...MUSCLE_SUBGROUPS.CORE
+];
+
+/** 快捷精选细化部位（选中「全部」大类时展示） */
+export const QUICK_FINE_MUSCLE_IDS: FineMuscleId[] = [
+  'upper_chest',
+  'mid_chest',
+  'lower_chest',
+  'front_delts',
+  'side_delts',
+  'rear_delts',
+  'upper_traps',
+  'mid_lower_traps',
+  'rhomboids',
+  'lats',
+  'lower_back',
+  'biceps',
+  'brachialis',
+  'triceps',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'glute_med',
+  'upper_abs',
+  'lower_abs',
+  'obliques',
+  'serratus',
+  'forearms',
+  'adductors',
+  'calves'
+];
+
+const LEGACY_EXPANSION: Record<LegacyMuscleId, FineMuscleId[]> = {
+  chest: ['upper_chest', 'mid_chest', 'lower_chest'],
+  shoulders: ['front_delts', 'side_delts'],
+  traps: ['upper_traps', 'mid_lower_traps'],
+  upper_back: ['mid_lower_traps', 'rhomboids'],
+  abs: ['upper_abs', 'lower_abs']
+};
+
+/** 将可能包含旧版粗粒度 ID 的数组展开并去重为标准细化肌群 ID */
+export function expandLegacyMuscleIds(ids?: MuscleId[]): FineMuscleId[] {
+  if (!ids || ids.length === 0) return [];
+  const out = new Set<FineMuscleId>();
+  for (const id of ids) {
+    if (id in LEGACY_EXPANSION) {
+      for (const expanded of LEGACY_EXPANSION[id as LegacyMuscleId]) {
+        out.add(expanded);
+      }
+    } else if (id in ANATOMY_MUSCLE_LABELS) {
+      out.add(id as FineMuscleId);
+    }
+  }
+  return Array.from(out);
+}
+
+/** 器械中文展示名 */
+export const EQUIPMENT_LABELS: Record<string, string> = {
+  BARBELL: '杠铃',
+  DUMBBELL: '哑铃',
+  CABLE: '绳索',
+  MACHINE: '器械',
+  BODYWEIGHT: '自重'
+};
+
+export function getEquipmentLabel(equipment?: string): string {
+  if (!equipment) return '';
+  const key = equipment.trim().toUpperCase();
+  return EQUIPMENT_LABELS[key] || equipment;
+}
 
 export interface Exercise {
   id: number;
   name: string;
-  muscleGroup: Exclude<MuscleGroup, 'ALL'>;
+  /** 英文原名（从在线图库导入或匹配时保留，用于双语检索与精准匹配） */
+  englishName?: string;
+  muscleGroup: ConcreteMuscleGroup;
   equipment: string;
   isCustom: boolean;
   notes?: string;
@@ -122,8 +254,16 @@ export interface StatsResponse {
   }>;
 }
 
+export interface BodyMetric {
+  id?: number;
+  recordDate: string;
+  weightKg: number;
+  bodyFatPct?: number;
+  notes?: string;
+}
+
 export interface MuscleVolumeItem {
-  muscleGroup: Exclude<MuscleGroup, 'ALL'>;
+  muscleGroup: ConcreteMuscleGroup;
   label: string;
   workingSets: number;
   weeklyAvgSets: number;
@@ -141,16 +281,19 @@ export interface WeeklyMuscleVolumeResponse {
   muscles: MuscleVolumeItem[];
 }
 
-export interface BodyMetric {
-  id?: number;
-  recordDate: string;
-  weightKg: number;
-  bodyFatPct?: number;
-  notes?: string;
-}
-
 export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   ALL: '全部肌群',
+  CHEST: '胸部',
+  BACK: '背部',
+  SHOULDERS: '肩部',
+  LEGS: '腿部',
+  ARMS: '手臂',
+  CORE: '核心'
+};
+
+/** 紧凑版筛选标签（防止窄屏手机横向截断） */
+export const MUSCLE_GROUP_SHORT_LABELS: Record<MuscleGroup, string> = {
+  ALL: '全部',
   CHEST: '胸部',
   BACK: '背部',
   SHOULDERS: '肩部',

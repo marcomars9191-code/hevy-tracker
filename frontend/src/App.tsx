@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Dumbbell, LayoutList, BarChart3, Award, Settings, RotateCcw, Sun, Moon } from 'lucide-react';
+import {
+  Dumbbell,
+  CalendarDays,
+  LayoutList,
+  BarChart3,
+  Award,
+  Settings,
+  RotateCcw,
+  Sun,
+  Moon
+} from 'lucide-react';
 import {
   BodyMetric,
   Exercise,
@@ -15,6 +25,7 @@ import {
 import { APP_VERSION_NAME } from './config/appVersion';
 import { RoutinesPage } from './pages/RoutinesPage';
 import { ActiveWorkoutPage } from './pages/ActiveWorkoutPage';
+import { DiaryFocusRequest, DiaryPage } from './pages/DiaryPage';
 import { ExercisesPage } from './pages/ExercisesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { UpdatePromptModal } from './components/UpdatePromptModal';
@@ -28,7 +39,18 @@ import {
 import { useTheme } from './context/ThemeContext';
 import { haptics } from './utils/haptics';
 
-type Tab = 'workout' | 'exercises' | 'stats';
+type Tab = 'workout' | 'diary' | 'exercises' | 'stats';
+
+const VALID_TABS: Tab[] = ['workout', 'diary', 'exercises', 'stats'];
+
+function readTabFromHash(): Tab {
+  if (typeof window === 'undefined') return 'workout';
+  const cleaned = window.location.hash.replace(/^#\/?/, '').split('?')[0];
+  if (VALID_TABS.includes(cleaned as Tab)) {
+    return cleaned as Tab;
+  }
+  return 'workout';
+}
 
 function computeSummaryFromDraft(draft: ActiveWorkoutDraft): ActiveWorkoutSummary {
   const completed = draft.blocks.flatMap((b) => b.sets.filter((s) => s.completed));
@@ -58,7 +80,8 @@ export default function App() {
   );
   const [restoredNotice, setRestoredNotice] = useState<boolean>(() => Boolean(initialDraft));
 
-  const [tab, setTab] = useState<Tab>('workout');
+  const [tab, setTab] = useState<Tab>(() => readTabFromHash());
+  const [diaryFocusRequest, setDiaryFocusRequest] = useState<DiaryFocusRequest | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [routines, setRoutines] = useState<WorkoutRoutine[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
@@ -88,6 +111,23 @@ export default function App() {
   // 版本检测与设置弹窗状态
   const [availableUpdate, setAvailableUpdate] = useState<AppVersionInfo | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+
+  // 监听 Hash 变化以支持前进/后退与外部直达 #/diary
+  useEffect(() => {
+    const handleHashChange = () => {
+      setTab(readTabFromHash());
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const navigateToTab = useCallback((next: Tab) => {
+    setTab(next);
+    const targetHash = `#/${next}`;
+    if (typeof window !== 'undefined' && window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+  }, []);
 
   useEffect(() => {
     if (!restoredNotice) return;
@@ -190,8 +230,12 @@ export default function App() {
     setIsWorkoutMinimized(false);
     setSelectedRoutine(null);
     setJustCompletedSession(saved);
+    const m = /^(\d{4}-\d{2}-\d{2})/.exec(saved.startTime || '');
+    if (m) {
+      setDiaryFocusRequest({ date: m[1], nonce: Date.now() });
+    }
     await loadAll();
-    setTab('stats');
+    navigateToTab('diary');
   };
 
   const handleWorkoutCanceled = () => {
@@ -210,6 +254,7 @@ export default function App() {
     setIsWorkoutMinimized(false);
     setSelectedRoutine(null);
     setJustCompletedSession(null);
+    setDiaryFocusRequest(null);
     setWorkoutSummary({
       name: '训练进行中',
       elapsedSeconds: 0,
@@ -222,7 +267,7 @@ export default function App() {
   const switchTab = (next: Tab) => {
     if (tab !== next) {
       haptics.light();
-      setTab(next);
+      navigateToTab(next);
     }
   };
 
@@ -306,6 +351,7 @@ export default function App() {
               </div>
             </div>
             <button
+              type="button"
               onClick={() => {
                 haptics.light();
                 setJustCompletedSession(null);
@@ -327,6 +373,16 @@ export default function App() {
             onStartRoutine={handleStartRoutine}
             onStartEmpty={handleStartEmpty}
             onRefresh={loadAll}
+          />
+        )}
+
+        {tab === 'diary' && (
+          <DiaryPage
+            sessions={sessions}
+            exercises={exercises}
+            focusRequest={diaryFocusRequest}
+            onStartWorkout={() => navigateToTab('workout')}
+            onRefreshExercises={loadAll}
           />
         )}
 
@@ -366,12 +422,13 @@ export default function App() {
         />
       )}
 
-      {/* 底部导航栏（模仿 Hevy 经典三栏布局） */}
+      {/* 底部导航栏：四栏对称布局（训练计划 / 训练日记 / 动作库 / 数据统计） */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-[#131822]/95">
-        <div className="mx-auto flex max-w-2xl items-center justify-around py-1.5">
+        <div className="mx-auto flex max-w-2xl items-center justify-around gap-0.5 px-1.5 py-1.5">
           <button
+            type="button"
             onClick={() => switchTab('workout')}
-            className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
+            className={`flex flex-1 flex-col items-center gap-1 whitespace-nowrap rounded-xl px-1 py-1.5 text-[11px] font-medium sm:text-xs ${
               tab === 'workout'
                 ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -381,8 +438,21 @@ export default function App() {
             <span>训练计划</span>
           </button>
           <button
+            type="button"
+            onClick={() => switchTab('diary')}
+            className={`flex flex-1 flex-col items-center gap-1 whitespace-nowrap rounded-xl px-1 py-1.5 text-[11px] font-medium sm:text-xs ${
+              tab === 'diary'
+                ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <CalendarDays className={`h-5 w-5 transition-transform ${tab === 'diary' ? 'scale-110' : ''}`} />
+            <span>训练日记</span>
+          </button>
+          <button
+            type="button"
             onClick={() => switchTab('exercises')}
-            className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
+            className={`flex flex-1 flex-col items-center gap-1 whitespace-nowrap rounded-xl px-1 py-1.5 text-[11px] font-medium sm:text-xs ${
               tab === 'exercises'
                 ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -392,8 +462,9 @@ export default function App() {
             <span>动作库</span>
           </button>
           <button
+            type="button"
             onClick={() => switchTab('stats')}
-            className={`flex flex-col items-center gap-1 rounded-xl px-5 py-1.5 text-xs font-medium ${
+            className={`flex flex-1 flex-col items-center gap-1 whitespace-nowrap rounded-xl px-1 py-1.5 text-[11px] font-medium sm:text-xs ${
               tab === 'stats'
                 ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'

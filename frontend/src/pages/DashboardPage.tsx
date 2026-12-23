@@ -472,52 +472,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         )}
       </div>
-
-      {/* 历史训练日志列表 */}
-      <div className="space-y-2.5">
-        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">最近训练历史 ({sessions.length})</h2>
-        {sessions.map((s) => {
-          const prCount = s.sets.filter((st) => st.isPr).length;
-          return (
-            <div
-              key={s.id}
-              className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#131822]"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                    {s.name}
-                    {prCount > 0 && (
-                      <span className="flex items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200 dark:bg-amber-500/20 dark:text-amber-400 dark:ring-0">
-                        <Trophy className="h-3 w-3 text-amber-500 dark:text-amber-400" /> {prCount} PR
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {s.startTime.replace('T', ' ').slice(0, 16)} · 时长{' '}
-                    {Math.round(s.durationSeconds / 60)} 分钟 · 总容量 {s.totalVolume} kg
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-700 dark:border-slate-800/80 dark:text-slate-300">
-                {s.sets.map((st, idx) => (
-                  <div key={idx} className="flex items-center justify-between">
-                    <span>
-                      {st.exercise?.name} · 第 {st.setOrder} 组
-                    </span>
-                    <span className="font-mono text-slate-500 dark:text-slate-400">
-                      {st.weightKg}kg × {st.reps}
-                      {st.isPr && (
-                        <span className="ml-1.5 font-semibold text-amber-600 dark:text-amber-400">★ PR</span>
-                      )}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 };

@@ -171,7 +171,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
   return (
     <div
-      className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="animate-backdrop-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={() => {
         haptics.light();
         onClose();
@@ -534,7 +534,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       该动作暂未关联在线示范动图
                     </div>
                     <p className="max-w-xs text-[11px] leading-relaxed text-slate-400">
-                      前往「在线图库」同步 hasaneyldrm/exercises-dataset（1,324 个动作），即可自动匹配 GIF 动图与细分肌群。
+                      在「动作库」页顶部直接同步 hasaneyldrm/exercises-dataset（1,324 个动作），即可自动匹配 GIF 动图与细分肌群。
                     </p>
                     {onOpenDatasetSync && (
                       <button
@@ -546,7 +546,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                         className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition active:scale-[0.98]"
                       >
                         <Download className="h-3.5 w-3.5" />
-                        打开在线图库并匹配
+                        去动作库顶部同步
                       </button>
                     )}
                   </div>
@@ -608,7 +608,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   </ol>
                 ) : (
                   <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-5 text-center text-xs text-slate-400 dark:border-slate-700">
-                    暂无分步步骤，点击右上角编辑按钮可自行补充，或从在线图库同步。
+                    暂无分步步骤，点击右上角编辑按钮可自行补充，或在动作库顶部同步图库。
                   </div>
                 )}
               </div>

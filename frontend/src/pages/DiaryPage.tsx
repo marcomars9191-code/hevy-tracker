@@ -421,7 +421,7 @@ export const DiaryPage: React.FC<DiaryPageProps> = ({
             }
             if (hasWorkout && !isSelected) {
               cellStyle = cell.inCurrentMonth
-                ? 'bg-emerald-50/80 text-emerald-900 ring-1 ring-emerald-200/70 hover:bg-emerald-100/80 dark:bg-emerald-500/12 dark:text-emerald-200 dark:ring-emerald-500/25 dark:hover:bg-emerald-500/20'
+                ? 'bg-emerald-50/80 text-emerald-900 ring-1 ring-emerald-200/70 hover:bg-emerald-100/80 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-500/25 dark:hover:bg-emerald-500/20'
                 : 'bg-emerald-50/40 text-emerald-700/60 dark:bg-emerald-500/5 dark:text-emerald-400/50';
             }
             if (isToday && !isSelected) {
@@ -629,7 +629,7 @@ export const DiaryPage: React.FC<DiaryPageProps> = ({
                       return (
                         <div
                           key={g.key}
-                          className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800/80 dark:bg-[#0B0E14]/55"
+                          className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800/80 dark:bg-[#0B0E14]/60"
                         >
                           <button
                             type="button"
@@ -738,7 +738,7 @@ export const DiaryPage: React.FC<DiaryPageProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleShowSetDetails(session.id)}
-                    className="inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-blue-200 bg-blue-50/80 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/12 dark:text-blue-300 dark:hover:bg-blue-500/20"
+                    className="inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-blue-200 bg-blue-50/80 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/20"
                   >
                     {showSets ? (
                       <>

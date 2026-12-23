@@ -279,6 +279,26 @@ export const workoutApi = {
     return data;
   },
 
+  updateRoutine: async (
+    id: number,
+    payload: {
+      name: string;
+      description?: string;
+      exercises: Array<{
+        exerciseId: number;
+        targetSets: number;
+        targetReps: string;
+        restSeconds: number;
+      }>;
+    }
+  ): Promise<WorkoutRoutine> => {
+    if (getStorageMode() === 'LOCAL') {
+      return localDb.updateRoutine(id, payload);
+    }
+    const { data } = await api.put<WorkoutRoutine>(`/routines/${id}`, payload);
+    return data;
+  },
+
   deleteRoutine: async (id: number): Promise<void> => {
     if (getStorageMode() === 'LOCAL') {
       localDb.deleteRoutine(id);

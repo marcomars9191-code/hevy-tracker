@@ -515,6 +515,49 @@ export const localDb = {
     return created;
   },
 
+  updateRoutine(
+    id: number,
+    payload: {
+      name: string;
+      description?: string;
+      exercises: Array<{
+        exerciseId: number;
+        targetSets: number;
+        targetReps: string;
+        restSeconds: number;
+      }>;
+    }
+  ): WorkoutRoutine {
+    const state = loadState();
+    const idx = state.routines.findIndex((r) => r.id === id);
+    if (idx < 0) {
+      throw new Error(`未找到训练计划模板 ID: ${id}`);
+    }
+    const existing = state.routines[idx];
+    const routineExercises = payload.exercises.map((item, orderIdx) => {
+      const ex = state.exercises.find((e) => e.id === item.exerciseId);
+      if (!ex) throw new Error(`Exercise not found: ${item.exerciseId}`);
+      return {
+        id: state.nextIds.routineExercise++,
+        exercise: ex,
+        orderIndex: orderIdx,
+        targetSets: item.targetSets || 3,
+        targetReps: item.targetReps || '8-12',
+        restSeconds: item.restSeconds || 90
+      };
+    });
+
+    const updated: WorkoutRoutine = {
+      ...existing,
+      name: payload.name.trim(),
+      description: payload.description,
+      exercises: routineExercises
+    };
+    state.routines[idx] = updated;
+    saveState(state);
+    return updated;
+  },
+
   deleteRoutine(id: number): void {
     const state = loadState();
     state.routines = state.routines.filter((r) => r.id !== id);

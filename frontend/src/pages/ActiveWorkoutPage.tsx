@@ -24,6 +24,7 @@ import { ExerciseDetailModal } from '../components/ExerciseDetailModal';
 import { ExerciseMediaThumb } from '../components/ExerciseMediaThumb';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { ActiveWorkoutSummary } from '../components/ActiveWorkoutPill';
+import { AnomalyWarningSheet } from '../components/AnomalyWarningSheet';
 import {
   ActiveExerciseBlockDraft,
   ActiveWorkoutDraft,
@@ -31,6 +32,18 @@ import {
   saveWorkoutDraft
 } from '../storage/workoutDraft';
 import { unlockRestAudio } from '../utils/restAlert';
+import {
+  formatNumericDraft,
+  normalizeRepsValue,
+  normalizeRpeValue,
+  normalizeWeightValue,
+  sanitizeNumberInput
+} from '../utils/numberInput';
+import {
+  WorkoutAnomaly,
+  detectSetAnomalies,
+  detectWorkoutAnomalies
+} from '../utils/workoutAnomaly';
 import { haptics } from '../utils/haptics';
 
 interface ActiveWorkoutPageProps {
@@ -45,6 +58,25 @@ interface ActiveWorkoutPageProps {
 }
 
 const SET_TYPES_CYCLE: SetType[] = ['NORMAL', 'WARMUP', 'DROP', 'FAILURE'];
+
+function sanitizeDraftBlocks(blocks: ActiveExerciseBlockDraft[]): ActiveExerciseBlockDraft[] {
+  return blocks.map((b) => ({
+    ...b,
+    sets: b.sets.map((s) => ({
+      ...s,
+      weightKg: Number(s.weightKg) || 0,
+      reps: parseInt(String(s.reps), 10) || 0,
+      rpe:
+        s.rpe !== undefined && s.rpe !== null && Number.isFinite(Number(s.rpe))
+          ? Number(s.rpe)
+          : undefined
+    }))
+  }));
+}
+
+function makeCellKey(bIdx: number, sIdx: number, field: 'weight' | 'reps' | 'rpe'): string {
+  return `${bIdx}-${sIdx}-${field}`;
+}
 
 export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   routine,
@@ -64,10 +96,13 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     initialDraft ? initialDraft.startedAtMs : Date.now()
   );
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(() =>
-    Math.max(0, Math.floor((Date.now() - (initialDraft ? initialDraft.startedAtMs : Date.now())) / 1000))
+    Math.max(
+      0,
+      Math.floor((Date.now() - (initialDraft ? initialDraft.startedAtMs : Date.now())) / 1000)
+    )
   );
   const [blocks, setBlocks] = useState<ActiveExerciseBlockDraft[]>(() =>
-    initialDraft ? initialDraft.blocks : []
+    initialDraft ? sanitizeDraftBlocks(initialDraft.blocks) : []
   );
   const [showPicker, setShowPicker] = useState(false);
   const [guideExercise, setGuideExercise] = useState<Exercise | null>(null);
@@ -81,6 +116,22 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   );
   const [restFinishedBanner, setRestFinishedBanner] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // 字符串草稿态：彻底消除受控 <input type="number"> 回退 0 导致 "040" / "022555" 前导零问题
+  const [inputDrafts, setInputDrafts] = useState<Record<string, string>>({});
+  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  // 异常值提醒状态
+  const [ignoredAnomalyKeys, setIgnoredAnomalyKeys] = useState<Set<string>>(() => new Set());
+  const [pendingSetConfirm, setPendingSetConfirm] = useState<{
+    bIdx: number;
+    sIdx: number;
+    anomalies: WorkoutAnomaly[];
+  } | null>(null);
+  const [pendingFinishAnomalies, setPendingFinishAnomalies] = useState<WorkoutAnomaly[] | null>(
+    null
+  );
+  const [durationDraftMinutes, setDurationDraftMinutes] = useState('');
 
   // 防止模板异步加载前用空数组覆盖有效草稿
   const [isReadyToPersist, setIsReadyToPersist] = useState<boolean>(
@@ -288,15 +339,6 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     setIdx: number,
     patch: Partial<WorkoutSetItem>
   ) => {
-    const targetBlock = blocks[blockIdx];
-    const targetSet = targetBlock?.sets[setIdx];
-    if (patch.completed === true && targetSet && !targetSet.completed) {
-      haptics.success();
-      startRestTimer(targetBlock.restSeconds);
-    } else if (patch.completed === false && targetSet && targetSet.completed) {
-      haptics.light();
-    }
-
     setBlocks((prev) =>
       prev.map((b, bIdx) => {
         if (bIdx !== blockIdx) return b;
@@ -307,6 +349,176 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         return { ...b, sets: updatedSets };
       })
     );
+  };
+
+  // 将当前尚未 blur 的输入草稿同步归一进 blocks 副本（用于打勾/提交校验）
+  const flushDraftsIntoBlocks = (): ActiveExerciseBlockDraft[] => {
+    const entries = Object.entries(inputDrafts);
+    if (entries.length === 0) return blocks;
+
+    const nextBlocks = blocks.map((b, bIdx) => ({
+      ...b,
+      sets: b.sets.map((s, sIdx) => {
+        const wk = makeCellKey(bIdx, sIdx, 'weight');
+        const rk = makeCellKey(bIdx, sIdx, 'reps');
+        const pk = makeCellKey(bIdx, sIdx, 'rpe');
+        let next = s;
+        if (wk in inputDrafts) {
+          next = { ...next, weightKg: normalizeWeightValue(inputDrafts[wk]) };
+        }
+        if (rk in inputDrafts) {
+          next = { ...next, reps: normalizeRepsValue(inputDrafts[rk]) };
+        }
+        if (pk in inputDrafts) {
+          next = { ...next, rpe: normalizeRpeValue(inputDrafts[pk]) };
+        }
+        return next;
+      })
+    }));
+    setBlocks(nextBlocks);
+    setInputDrafts({});
+    return nextBlocks;
+  };
+
+  const handleToggleCompleted = (blockIdx: number, setIdx: number) => {
+    const flushedBlocks = flushDraftsIntoBlocks();
+    const targetBlock = flushedBlocks[blockIdx];
+    const targetSet = targetBlock?.sets[setIdx];
+    if (!targetBlock || !targetSet) return;
+
+    if (targetSet.completed) {
+      haptics.light();
+      updateSet(blockIdx, setIdx, { completed: false });
+      return;
+    }
+
+    const anomalies = detectSetAnomalies(
+      targetBlock.exercise.name,
+      blockIdx,
+      setIdx,
+      targetSet,
+      ignoredAnomalyKeys
+    );
+    if (anomalies.length > 0) {
+      haptics.warning();
+      setPendingSetConfirm({ bIdx: blockIdx, sIdx: setIdx, anomalies });
+      return;
+    }
+
+    haptics.success();
+    updateSet(blockIdx, setIdx, { completed: true });
+    startRestTimer(targetBlock.restSeconds);
+  };
+
+  const handleIgnorePendingSet = () => {
+    if (!pendingSetConfirm) return;
+    const { bIdx, sIdx, anomalies } = pendingSetConfirm;
+    setIgnoredAnomalyKeys((prev) => {
+      const next = new Set(prev);
+      anomalies.forEach((a) => next.add(a.key));
+      return next;
+    });
+    const targetBlock = blocks[bIdx];
+    setPendingSetConfirm(null);
+    updateSet(bIdx, sIdx, { completed: true });
+    haptics.success();
+    if (targetBlock) {
+      startRestTimer(targetBlock.restSeconds);
+    }
+  };
+
+  const focusAnomalyField = (anomaly: WorkoutAnomaly) => {
+    setPendingSetConfirm(null);
+    setPendingFinishAnomalies(null);
+    if (
+      anomaly.blockIdx === undefined ||
+      anomaly.setIdx === undefined ||
+      anomaly.field === 'duration'
+    ) {
+      return;
+    }
+    const key = makeCellKey(anomaly.blockIdx, anomaly.setIdx, anomaly.field);
+    window.setTimeout(() => {
+      const el = inputRefs.current[key];
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      window.setTimeout(() => {
+        el.focus();
+        el.select();
+      }, 160);
+    }, 60);
+  };
+
+  const handleWeightFocus = (bIdx: number, sIdx: number, currentVal: number) => {
+    const key = makeCellKey(bIdx, sIdx, 'weight');
+    setInputDrafts((prev) => ({ ...prev, [key]: formatNumericDraft(currentVal) }));
+  };
+
+  const handleWeightChange = (bIdx: number, sIdx: number, raw: string) => {
+    const cleaned = sanitizeNumberInput(raw, true);
+    const key = makeCellKey(bIdx, sIdx, 'weight');
+    setInputDrafts((prev) => ({ ...prev, [key]: cleaned }));
+    updateSet(bIdx, sIdx, { weightKg: normalizeWeightValue(cleaned) });
+  };
+
+  const handleWeightBlur = (bIdx: number, sIdx: number) => {
+    const key = makeCellKey(bIdx, sIdx, 'weight');
+    setInputDrafts((prev) => {
+      if (!(key in prev)) return prev;
+      const normalized = normalizeWeightValue(prev[key]);
+      updateSet(bIdx, sIdx, { weightKg: normalized });
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleRepsFocus = (bIdx: number, sIdx: number, currentVal: number) => {
+    const key = makeCellKey(bIdx, sIdx, 'reps');
+    setInputDrafts((prev) => ({ ...prev, [key]: formatNumericDraft(currentVal) }));
+  };
+
+  const handleRepsChange = (bIdx: number, sIdx: number, raw: string) => {
+    const cleaned = sanitizeNumberInput(raw, false);
+    const key = makeCellKey(bIdx, sIdx, 'reps');
+    setInputDrafts((prev) => ({ ...prev, [key]: cleaned }));
+    updateSet(bIdx, sIdx, { reps: normalizeRepsValue(cleaned) });
+  };
+
+  const handleRepsBlur = (bIdx: number, sIdx: number) => {
+    const key = makeCellKey(bIdx, sIdx, 'reps');
+    setInputDrafts((prev) => {
+      if (!(key in prev)) return prev;
+      const normalized = normalizeRepsValue(prev[key]);
+      updateSet(bIdx, sIdx, { reps: normalized });
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleRpeFocus = (bIdx: number, sIdx: number, currentVal: number | undefined) => {
+    const key = makeCellKey(bIdx, sIdx, 'rpe');
+    setInputDrafts((prev) => ({ ...prev, [key]: formatNumericDraft(currentVal) }));
+  };
+
+  const handleRpeChange = (bIdx: number, sIdx: number, raw: string) => {
+    const cleaned = sanitizeNumberInput(raw, true);
+    const key = makeCellKey(bIdx, sIdx, 'rpe');
+    setInputDrafts((prev) => ({ ...prev, [key]: cleaned }));
+    updateSet(bIdx, sIdx, { rpe: normalizeRpeValue(cleaned) });
+  };
+
+  const handleRpeBlur = (bIdx: number, sIdx: number) => {
+    const key = makeCellKey(bIdx, sIdx, 'rpe');
+    setInputDrafts((prev) => {
+      if (!(key in prev)) return prev;
+      const normalized = normalizeRpeValue(prev[key]);
+      updateSet(bIdx, sIdx, { rpe: normalized });
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
   const cycleSetType = (blockIdx: number, setIdx: number, current: SetType) => {
@@ -330,8 +542,8 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               exerciseId: b.exercise.id,
               setOrder: b.sets.length + 1,
               setType: 'NORMAL',
-              weightKg: last ? last.weightKg : 20,
-              reps: last ? last.reps : 10,
+              weightKg: last ? Number(last.weightKg) || 0 : 20,
+              reps: last ? Number(last.reps) || 0 : 10,
               rpe: last?.rpe ?? 8,
               completed: false,
               previousText: '—'
@@ -353,19 +565,18 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     ) {
       return;
     }
+    setInputDrafts({});
+    setIgnoredAnomalyKeys(new Set());
     setBlocks((prev) => prev.filter((_, idx) => idx !== blockIdx));
   };
 
-  const handleFinishWorkout = async () => {
-    if (completedSets.length === 0) {
-      haptics.warning();
-      alert('请至少勾选完成 1 组训练后再结束！');
-      return;
-    }
-    haptics.success();
+  const persistWorkout = async (
+    targetBlocks: ActiveExerciseBlockDraft[],
+    durationSecondsOverride?: number
+  ) => {
     setSubmitting(true);
     try {
-      const payloadSets = blocks.flatMap((b) =>
+      const payloadSets = targetBlocks.flatMap((b) =>
         b.sets
           .filter((s) => s.completed)
           .map((s, idx) => ({
@@ -374,26 +585,89 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             setType: s.setType,
             weightKg: Number(s.weightKg) || 0,
             reps: Number(s.reps) || 0,
-            rpe: s.rpe ? Number(s.rpe) : undefined,
+            rpe: s.rpe !== undefined ? Number(s.rpe) : undefined,
             completed: true
           }))
       );
 
+      const finalDuration =
+        durationSecondsOverride !== undefined
+          ? Math.max(60, durationSecondsOverride)
+          : Math.max(60, elapsedSeconds);
+
       const saved = await workoutApi.saveWorkout({
         routineId: effectiveRoutineId,
         name: workoutName.trim() || '力量训练',
-        durationSeconds: Math.max(60, elapsedSeconds),
+        durationSeconds: finalDuration,
         notes,
         sets: payloadSets
       });
       clearWorkoutDraft();
+      haptics.success();
       onFinish(saved);
     } catch (err) {
       console.error(err);
+      haptics.warning();
       alert('保存训练记录失败，请检查存储或后端服务状态');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleFinishWorkout = async () => {
+    const flushedBlocks = flushDraftsIntoBlocks();
+    const doneSets = flushedBlocks.flatMap((b) => b.sets.filter((s) => s.completed));
+    if (doneSets.length === 0) {
+      haptics.warning();
+      alert('请至少勾选完成 1 组训练后再结束！');
+      return;
+    }
+
+    const anomalies = detectWorkoutAnomalies(
+      flushedBlocks,
+      elapsedSeconds,
+      ignoredAnomalyKeys
+    );
+    if (anomalies.length > 0) {
+      haptics.warning();
+      const hasDuration = anomalies.some((a) => a.field === 'duration');
+      if (hasDuration) {
+        setDurationDraftMinutes(String(Math.max(1, Math.round(elapsedSeconds / 60))));
+      }
+      setPendingFinishAnomalies(anomalies);
+      return;
+    }
+
+    await persistWorkout(flushedBlocks);
+  };
+
+  const handleIgnoreFinishAndSave = async () => {
+    if (!pendingFinishAnomalies) return;
+    const anomalies = pendingFinishAnomalies;
+    setIgnoredAnomalyKeys((prev) => {
+      const next = new Set(prev);
+      anomalies.forEach((a) => next.add(a.key));
+      return next;
+    });
+
+    const durationItem = anomalies.find((a) => a.field === 'duration');
+    const parsedMin = parseInt(durationDraftMinutes, 10);
+    const adjustedSec =
+      durationItem &&
+      Number.isFinite(parsedMin) &&
+      parsedMin >= 1 &&
+      parsedMin <= 600 &&
+      parsedMin !== durationItem.currentValue
+        ? parsedMin * 60
+        : undefined;
+
+    setPendingFinishAnomalies(null);
+    await persistWorkout(blocks, adjustedSec);
+  };
+
+  const handleSaveWithAdjustedDuration = async (minutes: number) => {
+    setPendingFinishAnomalies(null);
+    await persistWorkout(blocks, minutes * 60);
   };
 
   const handleDiscardWorkout = () => {
@@ -405,8 +679,12 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const formatClock = (sec: number) => {
-    const m = Math.floor(sec / 60);
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
+    if (h > 0) {
+      return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
@@ -431,12 +709,12 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             >
               <ChevronDown className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" /> 收起
             </button>
-            <div className="flex min-w-0 items-center gap-2.5 text-[11px] sm:gap-4 sm:text-xs">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] sm:gap-4 sm:text-xs">
               <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono font-medium text-slate-700 dark:text-slate-300">
                 <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" /> {formatClock(elapsedSeconds)}
               </span>
-              <span className="shrink-0 whitespace-nowrap font-semibold text-emerald-600 dark:text-emerald-400">
-                {liveVolume.toFixed(0)} kg
+              <span className="max-w-[92px] truncate whitespace-nowrap font-semibold text-emerald-600 dark:text-emerald-400 sm:max-w-none">
+                {Math.round(liveVolume)} kg
               </span>
               <span className="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400">
                 {completedSets.length} 组
@@ -522,7 +800,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               </div>
 
               {/* 表头 */}
-              <div className="grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="grid grid-cols-[32px_minmax(0,1fr)_60px_46px_46px_38px] items-center gap-1.5 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <div>组别</div>
                 <div>上次</div>
                 <div>重量</div>
@@ -535,10 +813,27 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
               <div className="space-y-1.5">
                 {block.sets.map((s, sIdx) => {
                   const badge = SET_TYPE_BADGE[s.setType];
+                  const weightKey = makeCellKey(bIdx, sIdx, 'weight');
+                  const repsKey = makeCellKey(bIdx, sIdx, 'reps');
+                  const rpeKey = makeCellKey(bIdx, sIdx, 'rpe');
+
+                  const displayWeight =
+                    weightKey in inputDrafts
+                      ? inputDrafts[weightKey]
+                      : formatNumericDraft(s.weightKg);
+                  const displayReps =
+                    repsKey in inputDrafts
+                      ? inputDrafts[repsKey]
+                      : formatNumericDraft(s.reps);
+                  const displayRpe =
+                    rpeKey in inputDrafts
+                      ? inputDrafts[rpeKey]
+                      : formatNumericDraft(s.rpe);
+
                   return (
                     <div
                       key={sIdx}
-                      className={`grid grid-cols-[32px_minmax(0,1fr)_56px_44px_46px_38px] items-center gap-1.5 rounded-xl px-1 py-1.5 transition-colors duration-200 ${
+                      className={`grid grid-cols-[32px_minmax(0,1fr)_60px_46px_46px_38px] items-center gap-1.5 rounded-xl px-1 py-1.5 transition-colors duration-200 ${
                         s.completed
                           ? 'bg-emerald-50 ring-1 ring-emerald-200 dark:bg-emerald-500/15 dark:ring-emerald-500/25'
                           : 'bg-slate-50 dark:bg-[#0B0E14]/60'
@@ -559,50 +854,59 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                       </div>
                       <div>
                         <input
-                          type="number"
-                          step="0.5"
+                          ref={(el) => {
+                            inputRefs.current[weightKey] = el;
+                          }}
+                          type="text"
                           inputMode="decimal"
-                          value={s.weightKg}
-                          onFocus={(e) => e.currentTarget.select()}
-                          onChange={(e) =>
-                            updateSet(bIdx, sIdx, { weightKg: parseFloat(e.target.value) || 0 })
-                          }
+                          value={displayWeight}
+                          onFocus={(e) => {
+                            handleWeightFocus(bIdx, sIdx, s.weightKg);
+                            e.currentTarget.select();
+                          }}
+                          onChange={(e) => handleWeightChange(bIdx, sIdx, e.target.value)}
+                          onBlur={() => handleWeightBlur(bIdx, sIdx)}
                           className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700/80 dark:bg-[#1B2230] dark:text-white sm:text-sm"
                         />
                       </div>
                       <div>
                         <input
-                          type="number"
+                          ref={(el) => {
+                            inputRefs.current[repsKey] = el;
+                          }}
+                          type="text"
                           inputMode="numeric"
-                          value={s.reps}
-                          onFocus={(e) => e.currentTarget.select()}
-                          onChange={(e) =>
-                            updateSet(bIdx, sIdx, { reps: parseInt(e.target.value, 10) || 0 })
-                          }
+                          value={displayReps}
+                          onFocus={(e) => {
+                            handleRepsFocus(bIdx, sIdx, s.reps);
+                            e.currentTarget.select();
+                          }}
+                          onChange={(e) => handleRepsChange(bIdx, sIdx, e.target.value)}
+                          onBlur={() => handleRepsBlur(bIdx, sIdx)}
                           className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700/80 dark:bg-[#1B2230] dark:text-white sm:text-sm"
                         />
                       </div>
                       <div>
                         <input
-                          type="number"
-                          step="0.5"
-                          min="5"
-                          max="10"
+                          ref={(el) => {
+                            inputRefs.current[rpeKey] = el;
+                          }}
+                          type="text"
                           inputMode="decimal"
-                          value={s.rpe ?? ''}
-                          onFocus={(e) => e.currentTarget.select()}
-                          onChange={(e) =>
-                            updateSet(bIdx, sIdx, {
-                              rpe: e.target.value ? parseFloat(e.target.value) : undefined
-                            })
-                          }
+                          value={displayRpe}
+                          onFocus={(e) => {
+                            handleRpeFocus(bIdx, sIdx, s.rpe);
+                            e.currentTarget.select();
+                          }}
+                          onChange={(e) => handleRpeChange(bIdx, sIdx, e.target.value)}
+                          onBlur={() => handleRpeBlur(bIdx, sIdx)}
                           className="w-full rounded-lg border border-slate-200 bg-white px-1 py-1 text-center font-mono text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700/80 dark:bg-[#1B2230] dark:text-slate-100"
                         />
                       </div>
                       <div className="flex justify-center">
                         <button
                           type="button"
-                          onClick={() => updateSet(bIdx, sIdx, { completed: !s.completed })}
+                          onClick={() => handleToggleCompleted(bIdx, sIdx)}
                           className={`flex h-8 w-9 items-center justify-center rounded-lg ${
                             s.completed
                               ? 'animate-check-pop bg-emerald-500 text-white shadow-sm shadow-emerald-500/30 dark:text-slate-950'
@@ -673,6 +977,31 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                 )
               );
             }}
+          />
+        )}
+
+        {/* 单组异常值提醒底部弹窗 */}
+        {pendingSetConfirm && (
+          <AnomalyWarningSheet
+            mode="SET"
+            anomalies={pendingSetConfirm.anomalies}
+            onLocateAnomaly={focusAnomalyField}
+            onClose={() => setPendingSetConfirm(null)}
+            onIgnoreAndProceed={handleIgnorePendingSet}
+          />
+        )}
+
+        {/* 结束训练时的异常值与总时长提醒底部弹窗 */}
+        {pendingFinishAnomalies && (
+          <AnomalyWarningSheet
+            mode="FINISH"
+            anomalies={pendingFinishAnomalies}
+            durationDraftMinutes={durationDraftMinutes}
+            onDurationDraftChange={setDurationDraftMinutes}
+            onLocateAnomaly={focusAnomalyField}
+            onClose={() => setPendingFinishAnomalies(null)}
+            onIgnoreAndProceed={() => void handleIgnoreFinishAndSave()}
+            onSaveWithAdjustedDuration={(mins) => void handleSaveWithAdjustedDuration(mins)}
           />
         )}
 

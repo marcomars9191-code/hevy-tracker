@@ -23,13 +23,14 @@ import {
   setRestVibrateEnabled,
   unlockRestAudio
 } from '../utils/restAlert';
+import { DataBackupSection } from './DataBackupSection';
 import { haptics } from '../utils/haptics';
 
 export type UpdateCheckStatus = 'updated' | 'latest' | 'error';
 
 interface ServerSettingsModalProps {
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: () => void | Promise<void>;
   onDataCleared?: () => void;
   onManualCheckUpdate: () => Promise<UpdateCheckStatus>;
 }
@@ -89,7 +90,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
     workoutApi.clearLocalRecords();
     clearWorkoutDraft();
     onDataCleared?.();
-    onSaved();
+    void onSaved();
     onClose();
   };
 
@@ -105,7 +106,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
     workoutApi.resetLocalData();
     clearWorkoutDraft();
     onDataCleared?.();
-    onSaved();
+    void onSaved();
     onClose();
   };
 
@@ -120,7 +121,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
       className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm dark:bg-black/75"
     >
       <div className="animate-modal-pop max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#131822]">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-4 py-3 dark:border-slate-800 dark:bg-[#131822]">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">应用设置</h3>
@@ -250,10 +251,13 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
             )}
           </div>
 
+          {/* 数据备份与恢复（自「数据统计」页迁入） */}
+          <DataBackupSection onRestored={onSaved} />
+
           {/* 数据清理与重置 */}
           <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
             <div className="text-[11px] text-slate-400 dark:text-slate-500">
-              清空前建议先到「数据统计」导出 JSON 备份；全部重置会清空模板和自定义动作
+              清空前建议先在上方导出 JSON 备份；全部重置会清空模板和自定义动作
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button

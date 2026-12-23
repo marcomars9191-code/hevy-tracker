@@ -341,15 +341,22 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
       }
       const match = findBestDatasetMatch(ex, catalog);
       if (match) {
-        patches.push({
-          id: ex.id,
-          patch: buildPatchFromDatasetItem(ex, match)
-        });
+        const patch = buildPatchFromDatasetItem(ex, match);
+        if (
+          ex.notes?.trim() === '全身/有氧' ||
+          ex.notes?.trim() === '拉伸/放松' ||
+          match.bodyPart?.toLowerCase().includes('cardio') ||
+          match.target?.toLowerCase().includes('cardiovascular')
+        ) {
+          patch.primaryMuscles = [];
+          patch.secondaryMuscles = [];
+        }
+        patches.push({ id: ex.id, patch });
       }
     }
 
     if (patches.length === 0) {
-      showNotice('当前所有可匹配的动作均已补全图解与细分肌群。');
+      showNotice('当前所有可匹配的动作均已补全图解与细分肌群信息。');
       return;
     }
 
@@ -776,7 +783,7 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
   const showSubMuscleRow = Boolean(selectedZone) && sheetDetent === 'HALF';
 
   return (
-    <div className="animate-tab-enter relative mx-auto flex h-[calc(100vh-108px)] max-w-2xl flex-col overflow-hidden px-3 pt-2 supports-[height:100dvh]:h-[calc(100dvh-108px)] sm:px-4">
+    <div className="animate-tab-enter relative mx-auto flex h-[calc(100vh-120px)] max-w-2xl flex-col overflow-hidden px-3 pt-2 supports-[height:100dvh]:h-[calc(100dvh-120px)] sm:px-4">
       {/* 1. 紧凑标题栏：同步与图解补全收口至此，释放首屏空间 */}
       {sheetDetent === 'HALF' && (
         <div className="flex shrink-0 items-center justify-between gap-2 pb-1.5">
@@ -1379,10 +1386,10 @@ export const ExercisesPage: React.FC<ExercisesPageProps> = ({ exercises, onRefre
           onTouchStart={onListTouchStart}
           onTouchMove={onListTouchMove}
           onTouchEnd={onListTouchEnd}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-4"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-6"
         >
-          {/* 0 结果智能解围与跨大区搜索提示 */}
-          {activeResultCount === 0 && (
+          {/* 0 结果智能解围与跨大区搜索提示（在线未缓存时避免与下方引导重复） */}
+          {activeResultCount === 0 && !(scope === 'ONLINE' && catalog.length === 0) && (
             <div className="flex flex-col items-center justify-center gap-2.5 px-5 py-8 text-center">
               <Database className="h-7 w-7 text-slate-300 dark:text-slate-700" />
               <div className="text-xs font-bold text-slate-700 dark:text-slate-200">

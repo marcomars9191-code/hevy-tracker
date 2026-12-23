@@ -46,6 +46,11 @@ const CANONICAL_GROUPS: ConcreteMuscleGroup[] = [
   'CORE'
 ];
 
+function isGeneralWholeBodyNotes(notes?: string): boolean {
+  const t = (notes || '').trim();
+  return t === '全身/有氧' || t === '拉伸/放松';
+}
+
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
@@ -91,7 +96,7 @@ function normalizeSetType(val?: string): SetType {
 }
 
 /**
- * 首次启动仅初始化 16 个内置动作（含精细肌群人体图、分步训练方法与注意事项）；
+ * 首次启动仅初始化 16 个内置动作（含肌群人体图、分步训练方法与注意事项）；
  * 训练模板（routines）、训练记录（sessions）与体重记录（bodyMetrics）均保持空白。
  */
 function buildSeedState(): LocalDbState {
@@ -172,6 +177,7 @@ function hasLegacyCoarseMuscle(list?: MuscleId[]): boolean {
  * 非破坏性自动补全与精细肌群升级：
  * - 为老版本缺少图解、步骤或注意事项的内置动作自动补全
  * - 将旧版粗粒度肌群标识（shoulders / traps 及未细分的内置动作）无损升级至 26 项细分肌群
+ * - 保留全身/有氧与综合拉伸动作的空肌群数组 []，避免误填默认胸肌
  * - 绝不覆盖用户自定义动作与历史记录
  */
 function enrichExistingExercises(state: LocalDbState): boolean {
@@ -227,7 +233,10 @@ function enrichExistingExercises(state: LocalDbState): boolean {
         ex.attribution = guide.attribution;
         changed = true;
       }
-    } else if (!ex.primaryMuscles || ex.primaryMuscles.length === 0) {
+    } else if (
+      !isGeneralWholeBodyNotes(ex.notes) &&
+      (!ex.primaryMuscles || ex.primaryMuscles.length === 0)
+    ) {
       const defaults = getDefaultMusclesForGroup(ex.muscleGroup);
       ex.primaryMuscles = defaults.primary;
       ex.secondaryMuscles = ex.secondaryMuscles?.length ? ex.secondaryMuscles : defaults.secondary;
@@ -348,6 +357,7 @@ export const localDb = {
     }
     const group = normalizeMuscleGroup(payload.muscleGroup);
     const defaults = getDefaultMusclesForGroup(group);
+    const isGeneral = isGeneralWholeBodyNotes(payload.notes);
     const created: Exercise = {
       id: state.nextIds.exercise++,
       name: nameTrimmed,
@@ -362,8 +372,15 @@ export const localDb = {
       primaryMuscles:
         payload.primaryMuscles && payload.primaryMuscles.length > 0
           ? payload.primaryMuscles
+          : isGeneral
+          ? []
           : defaults.primary,
-      secondaryMuscles: payload.secondaryMuscles ?? defaults.secondary,
+      secondaryMuscles:
+        payload.secondaryMuscles !== undefined
+          ? payload.secondaryMuscles
+          : isGeneral
+          ? []
+          : defaults.secondary,
       instructions: payload.instructions ?? [],
       tips: payload.tips ?? [],
       attribution: payload.attribution
@@ -529,6 +546,7 @@ export const localDb = {
     const duration = payload.durationSeconds || 2700;
     const startDate = new Date(endDate.getTime() - duration * 1000);
 
+    // 预计算历史最高 1RM 缓存
     const max1rmCache = new Map<number, number>();
     for (const s of state.sessions) {
       for (const st of s.sets) {
@@ -953,6 +971,7 @@ export const localDb = {
       if (!exMap.has(key)) {
         const group = normalizeMuscleGroup(eb.muscleGroup);
         const defaults = getDefaultMusclesForGroup(group);
+        const isGeneral = isGeneralWholeBodyNotes(eb.notes);
         const created: Exercise = {
           id: state.nextIds.exercise++,
           name: eb.name.trim(),
@@ -967,8 +986,15 @@ export const localDb = {
           primaryMuscles:
             eb.primaryMuscles && eb.primaryMuscles.length > 0
               ? eb.primaryMuscles
+              : isGeneral
+              ? []
               : defaults.primary,
-          secondaryMuscles: eb.secondaryMuscles ?? defaults.secondary,
+          secondaryMuscles:
+            eb.secondaryMuscles !== undefined
+              ? eb.secondaryMuscles
+              : isGeneral
+              ? []
+              : defaults.secondary,
           instructions: eb.instructions,
           tips: eb.tips,
           attribution: eb.attribution

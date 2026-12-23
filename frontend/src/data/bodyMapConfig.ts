@@ -329,6 +329,7 @@ function addMusclesToZones(muscles: MuscleId[], target: Set<BodyZoneId>): void {
  * 统一分类归一化：
  * - 运行时修正既有 IndexedDB items_v2 缓存中 cardio/cardiovascular system 被兜底归入 CHEST 的问题
  * - 运行时修正 body_part='neck' 被归入 SHOULDERS 的问题（改为 TRAPS + OTHER_FULL_BODY / NECK_OTHER）
+ * - 避免将 behind neck press/pulldown 或 neck press 误判为颈部训练
  * - 为无法对应到单一解剖肌群的全身/有氧/拉伸动作提供 OTHER_FULL_BODY 兜底，保证零孤儿数据
  */
 export function classifyFilterItem(input: {
@@ -337,7 +338,7 @@ export function classifyFilterItem(input: {
   bodyPart?: string;
   target?: string;
   notes?: string;
-  muscleGroup: Exclude<MuscleId, never> | string;
+  muscleGroup: string;
   equipment: string;
   primaryMuscles?: MuscleId[];
   secondaryMuscles?: MuscleId[];
@@ -355,12 +356,16 @@ export function classifyFilterItem(input: {
     tg.includes('full body') ||
     notes === '全身/有氧';
 
+  const enForNeck = en
+    .replace(/\bbehind(?:[- ]the)?[- ]neck\b/g, ' ')
+    .replace(/\bneck press\b/g, ' ');
+
   const isNeck =
     !isCardio &&
     (bp.includes('neck') ||
       tg.includes('neck') ||
       tg.includes('sternocleidomastoid') ||
-      /\bneck\b/.test(en));
+      /\bneck\b/.test(enForNeck));
 
   const isStretchWord = /\b(stretch|mobility|foam roll|myofascial|warm[- ]?up)\b/.test(en);
 
@@ -383,11 +388,11 @@ export function classifyFilterItem(input: {
   let secondary = expandMuscleIds(input.secondaryMuscles);
 
   if (isNeck) {
-    const hasExplicitShoulder =
-      /\b(delt|shoulder press|lateral raise|front raise|overhead press|arnold|upright row|face pull)\b/.test(
+    const hasExplicitNonNeck =
+      /\b(delt|shoulder press|lateral raise|front raise|overhead press|arnold|upright row|face pull|behind(?:[- ]the)?[- ]neck|neck press|pulldown|pull[- ]?up)\b/.test(
         en
       ) && !/\bneck (stretch|flexion|extension|rotation|side|bridge|resistance)\b/.test(en);
-    if (!hasExplicitShoulder) {
+    if (!hasExplicitNonNeck) {
       primary = ['upper_traps'];
       secondary = [];
     }

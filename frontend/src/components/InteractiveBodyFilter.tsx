@@ -50,7 +50,7 @@ export const InteractiveBodyFilter: React.FC<InteractiveBodyFilterProps> = ({
   selectedZone,
   selectedSubMuscle,
   otherSubTag,
-  includeSecondary,
+  includeSecondary: _includeSecondary,
   zoneCounts,
   allCount,
   activeResultCount,
@@ -82,12 +82,10 @@ export const InteractiveBodyFilter: React.FC<InteractiveBodyFilterProps> = ({
   const baseMuscleFill = isDark ? '#334155' : '#CBD5E1';
   const emptyMuscleFill = isDark ? '#253042' : '#DCE3EC';
   const activeFill = '#2563EB';
-  const softActiveFill = isDark ? '#60A5FA' : '#93C5FD';
 
   const getFill = (zone: BodyZoneId) => {
     if (isOfflineEmpty) return neutralFill;
     if (primaryActiveZones.has(zone)) return activeFill;
-    if (includeSecondary && selectedZone === zone) return softActiveFill;
     const count = zoneCounts[zone] ?? 0;
     return count === 0 ? emptyMuscleFill : baseMuscleFill;
   };
@@ -209,7 +207,7 @@ export const InteractiveBodyFilter: React.FC<InteractiveBodyFilterProps> = ({
             viewBox="0 0 260 350"
             role="group"
             aria-label="正面人体肌群筛选图"
-            className="h-[clamp(160px,24dvh,228px)] w-auto select-none"
+            className="h-[clamp(192px,28dvh,264px)] w-auto select-none"
             style={{
               WebkitTapHighlightColor: 'transparent',
               touchAction: 'manipulation'
@@ -232,7 +230,7 @@ export const InteractiveBodyFilter: React.FC<InteractiveBodyFilterProps> = ({
 
             {/* 胸部（CHEST） */}
             <g {...bindZoneEvents('CHEST')}>
-              <rect x="99" y="65" width="62" height="33" rx="8" fill="transparent" />
+              <rect x="99" y="64" width="62" height="34" rx="8" fill="transparent" />
               <path
                 d="M103 67 Q115 62 128 65 L128 94 Q114 98 100 92 Q98 79 103 67 Z"
                 fill={getFill('CHEST')}
@@ -283,15 +281,15 @@ export const InteractiveBodyFilter: React.FC<InteractiveBodyFilterProps> = ({
 
             {/* 斜方肌（TRAPS，含颈肩外扩热区） */}
             <g {...bindZoneEvents('TRAPS')}>
-              <rect x="92" y="42" width="76" height="24" rx="10" fill="transparent" />
+              <rect x="92" y="38" width="76" height="28" rx="10" fill="transparent" />
               <path d="M101 63 Q113 51 122 52 L122 62 L98 67 Z" fill={getFill('TRAPS')} fillOpacity={getOpacity('TRAPS')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
               <path d="M159 63 Q147 51 138 52 L138 62 L162 67 Z" fill={getFill('TRAPS')} fillOpacity={getOpacity('TRAPS')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
             </g>
 
             {/* 前/中肩（FRONT_SHOULDER，向外扩展热区避免与胸冲突） */}
             <g {...bindZoneEvents('FRONT_SHOULDER')}>
-              <ellipse cx="82" cy="80" rx="22" ry="20" fill="transparent" />
-              <ellipse cx="178" cy="80" rx="22" ry="20" fill="transparent" />
+              <ellipse cx="80" cy="80" rx="23" ry="20" fill="transparent" />
+              <ellipse cx="180" cy="80" rx="23" ry="20" fill="transparent" />
               <path d="M100 66 Q86 68 83 82 Q82 93 89 98 L98 92 Q100 80 102 68 Z" fill={getFill('FRONT_SHOULDER')} fillOpacity={getOpacity('FRONT_SHOULDER')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
               <path d="M160 66 Q174 68 177 82 Q178 93 171 98 L162 92 Q160 80 158 68 Z" fill={getFill('FRONT_SHOULDER')} fillOpacity={getOpacity('FRONT_SHOULDER')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
             </g>
@@ -325,7 +323,7 @@ export const InteractiveBodyFilter: React.FC<InteractiveBodyFilterProps> = ({
             viewBox="0 0 260 350"
             role="group"
             aria-label="背面人体肌群筛选图"
-            className="h-[clamp(160px,24dvh,228px)] w-auto select-none"
+            className="h-[clamp(192px,28dvh,264px)] w-auto select-none"
             style={{
               WebkitTapHighlightColor: 'transparent',
               touchAction: 'manipulation'
@@ -343,30 +341,31 @@ export const InteractiveBodyFilter: React.FC<InteractiveBodyFilterProps> = ({
               <path d="M162 313 Q165 326 156 329 L147 327 L148 313 Z" fill={neutralFill} stroke={strokeColor} strokeWidth="1" />
             </g>
 
-            {/* 背阔肌（LATS） */}
+            {/* 背阔肌（LATS：左右背翼独立大热区，避免被上背/下背遮挡） */}
             <g {...bindZoneEvents('LATS')}>
-              <rect x="94" y="96" width="72" height="54" rx="10" fill="transparent" />
+              <rect x="88" y="96" width="32" height="52" rx="10" fill="transparent" />
+              <rect x="140" y="96" width="32" height="52" rx="10" fill="transparent" />
               <path d="M100 98 Q109 112 125 120 L123 149 Q110 148 102 139 Q96 119 100 98 Z" fill={getFill('LATS')} fillOpacity={getOpacity('LATS')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
               <path d="M160 98 Q151 112 135 120 L137 149 Q150 148 158 139 Q164 119 160 98 Z" fill={getFill('LATS')} fillOpacity={getOpacity('LATS')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
             </g>
 
-            {/* 中上背 / 菱形肌（UPPER_BACK） */}
+            {/* 中上背 / 菱形肌（UPPER_BACK：收窄至 y=70..102 避免吞掉背阔肌） */}
             <g {...bindZoneEvents('UPPER_BACK')}>
-              <rect x="102" y="69" width="56" height="44" rx="8" fill="transparent" />
+              <rect x="108" y="70" width="44" height="32" rx="8" fill="transparent" />
               <path d="M106 72 Q116 83 128 99 L128 117 Q113 113 103 98 Q101 84 106 72 Z" fill={getFill('UPPER_BACK')} fillOpacity={getOpacity('UPPER_BACK')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
               <path d="M154 72 Q144 83 132 99 L132 117 Q147 113 157 98 Q159 84 154 72 Z" fill={getFill('UPPER_BACK')} fillOpacity={getOpacity('UPPER_BACK')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
             </g>
 
-            {/* 下背 / 竖脊肌（LOWER_BACK） */}
+            {/* 下背 / 竖脊肌（LOWER_BACK：收窄避免压住背阔与臀部） */}
             <g {...bindZoneEvents('LOWER_BACK')}>
-              <rect x="111" y="118" width="38" height="36" rx="8" fill="transparent" />
+              <rect x="114" y="114" width="32" height="34" rx="8" fill="transparent" />
               <path d="M119 120 L128 120 L128 152 Q119 151 115 146 Z" fill={getFill('LOWER_BACK')} fillOpacity={getOpacity('LOWER_BACK')} stroke={strokeColor} strokeWidth="1.2" className="transition-colors duration-150" />
               <path d="M141 120 L132 120 L132 152 Q141 151 145 146 Z" fill={getFill('LOWER_BACK')} fillOpacity={getOpacity('LOWER_BACK')} stroke={strokeColor} strokeWidth="1.2" className="transition-colors duration-150" />
             </g>
 
             {/* 臀部（GLUTES：含臀大肌与臀中/小肌弧带） */}
             <g {...bindZoneEvents('GLUTES')}>
-              <rect x="92" y="148" width="76" height="40" rx="12" fill="transparent" />
+              <rect x="92" y="149" width="76" height="39" rx="12" fill="transparent" />
               <path d="M100 151 Q112 155 128 156 L128 185 Q110 189 99 178 Q95 163 100 151 Z" fill={getFill('GLUTES')} fillOpacity={getOpacity('GLUTES')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
               <path d="M160 151 Q148 155 132 156 L132 185 Q150 189 161 178 Q165 163 160 151 Z" fill={getFill('GLUTES')} fillOpacity={getOpacity('GLUTES')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
               <path d="M100 157 Q110 157 120 161 M160 157 Q150 157 140 161" fill="none" stroke={strokeColor} strokeOpacity="0.4" strokeWidth="0.9" pointerEvents="none" />
@@ -374,22 +373,22 @@ export const InteractiveBodyFilter: React.FC<InteractiveBodyFilterProps> = ({
 
             {/* 大腿后侧 / 腘绳肌（HAMSTRINGS） */}
             <g {...bindZoneEvents('HAMSTRINGS')}>
-              <rect x="78" y="186" width="48" height="58" rx="12" fill="transparent" />
-              <rect x="134" y="186" width="48" height="58" rx="12" fill="transparent" />
+              <rect x="78" y="188" width="48" height="56" rx="12" fill="transparent" />
+              <rect x="134" y="188" width="48" height="56" rx="12" fill="transparent" />
               <path d="M98 185 Q111 192 126 189 Q125 216 117 239 Q103 240 97 228 Q93 207 98 185 Z" fill={getFill('HAMSTRINGS')} fillOpacity={getOpacity('HAMSTRINGS')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
               <path d="M162 185 Q149 192 134 189 Q135 216 143 239 Q157 240 163 228 Q167 207 162 185 Z" fill={getFill('HAMSTRINGS')} fillOpacity={getOpacity('HAMSTRINGS')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
             </g>
 
             {/* 斜方肌（TRAPS） */}
             <g {...bindZoneEvents('TRAPS')}>
-              <rect x="92" y="42" width="76" height="30" rx="10" fill="transparent" />
+              <rect x="92" y="38" width="76" height="32" rx="10" fill="transparent" />
               <path d="M121 51 Q130 49 139 51 L156 67 Q139 74 130 82 Q121 74 104 67 Z" fill={getFill('TRAPS')} fillOpacity={getOpacity('TRAPS')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
             </g>
 
             {/* 后/中肩与肩袖（REAR_SHOULDER） */}
             <g {...bindZoneEvents('REAR_SHOULDER')}>
-              <ellipse cx="82" cy="81" rx="23" ry="21" fill="transparent" />
-              <ellipse cx="178" cy="81" rx="23" ry="21" fill="transparent" />
+              <ellipse cx="79" cy="81" rx="24" ry="20" fill="transparent" />
+              <ellipse cx="181" cy="81" rx="24" ry="20" fill="transparent" />
               <path d="M101 66 Q86 68 83 82 Q82 93 89 98 L98 92 Q101 80 105 70 Z" fill={getFill('REAR_SHOULDER')} fillOpacity={getOpacity('REAR_SHOULDER')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
               <path d="M159 66 Q174 68 177 82 Q178 93 171 98 L162 92 Q159 80 155 70 Z" fill={getFill('REAR_SHOULDER')} fillOpacity={getOpacity('REAR_SHOULDER')} stroke={strokeColor} strokeWidth="1.3" className="transition-colors duration-150" />
             </g>
